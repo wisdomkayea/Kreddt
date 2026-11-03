@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useNotifier } from "@/components/ui/ToastNotification";
-import { PageHeader } from "@/components/dashboard/PageHeader";
 import { apiFetch } from "@/lib/api-client";
-import { Copy, Search } from "lucide-react";
+import { CirclePlus, Copy, Search } from "lucide-react";
 import type { SessionUser } from "@/types";
 
 interface InstallmentRow {
@@ -35,6 +35,7 @@ function naira(n: number | string) {
 }
 
 function VendorInstallmentsContent() {
+  const router = useRouter();
   const [rows, setRows] = useState<InstallmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -91,17 +92,22 @@ function VendorInstallmentsContent() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Installments"
-        subtitle="Installment agreements between you and your customers"
-        actions={
-          <Link href="/dashboards/vendor-hub/installments/create-installment">
-            <Button size="sm" className="h-10 rounded-lg px-4">
-              New Plan
-            </Button>
-          </Link>
-        }
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] font-bold leading-8 text-gray-900">Installments</h1>
+          <p className="text-sm text-gray-500">
+            Installment agreements between you and your customers
+          </p>
+        </div>
+
+        <Link
+          href="/dashboards/vendor-hub/installments/create-installment"
+          className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary-500 px-4 text-sm font-semibold text-white hover:bg-primary-600"
+        >
+          <CirclePlus className="h-4 w-4" />
+          New Plan
+        </Link>
+      </div>
 
       <Card className="overflow-hidden rounded-2xl border-line/90">
         <CardBody className="p-0">
@@ -195,18 +201,30 @@ function VendorInstallmentsContent() {
                   return (
                     <tr
                       key={row.id}
-                      className="border-b border-line text-sm text-ink/85"
+                      role="link"
+                      tabIndex={0}
+                      aria-label={`View installment details for ${row.customer.name}`}
+                      onClick={() =>
+                        router.push(`/dashboards/vendor-hub/installments/${row.id}`)
+                      }
+                      onKeyDown={(event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          (event.key === "Enter" || event.key === " ")
+                        ) {
+                          event.preventDefault();
+                          router.push(`/dashboards/vendor-hub/installments/${row.id}`);
+                        }
+                      }}
+                      className="cursor-pointer border-b border-line text-sm text-ink/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-forest-600"
                     >
                       <td className="px-1 py-3.5 sm:px-5">
-                        <Link
-                          href={`/dashboards/vendor-hub/installments/${row.id}`}
-                          className="block hover:underline"
-                        >
+                        <div>
                           <p className="font-medium text-ink">
                             {row.customer.name}
                           </p>
                           <p className="text-xs text-ink/50">{schedule}</p>
-                        </Link>
+                        </div>
                       </td>
                       <td className="px-4 py-3.5 text-ink/70">
                         {row.product.name}
@@ -237,7 +255,10 @@ function VendorInstallmentsContent() {
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 text-violet-700 hover:underline"
-                          onClick={() => copyLink(row.id)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            copyLink(row.id);
+                          }}
                         >
                           <span className="truncate">Copy link</span>
                           <Copy className="h-4 w-4" />

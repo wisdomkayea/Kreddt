@@ -22,6 +22,109 @@ export const createInstallmentSchema = z.object({
   downPaymentType: z.enum(["PERCENTAGE", "FIXED"]).optional(),
   downPaymentValue: z.number().min(0).optional(),
   policyTemplateId: z.string().min(1).optional(),
+  deliveryReleaseType: z
+    .enum([
+      "AFTER_ALL_INSTALLMENTS",
+      "AFTER_INSTALLMENT_COUNT",
+      "AFTER_PERCENTAGE",
+      "AFTER_MONTHS",
+    ])
+    .optional(),
+  deliveryReleaseInstallment: z.number().int().min(1).max(60).optional(),
+  deliveryReleasePercentage: z.number().min(1).max(100).optional(),
+  deliveryReleaseMonths: z.number().int().min(1).max(60).optional(),
+  deliveryMethod: z.enum(["PICKUP", "DELIVERY"]).optional(),
+  pickupLocation: z.string().trim().max(300).optional(),
+  deliveryAddress: z.string().trim().max(500).optional(),
+  expectedDeliveryDate: z.string().datetime().optional(),
+  deliveryFee: z.number().min(0).optional(),
+  deliveryInstructions: z.string().trim().max(1000).optional(),
+  recipientIsProxy: z.boolean().optional(),
+  recipientName: z.string().trim().max(120).optional(),
+  recipientPhone: z.string().trim().max(30).optional(),
+}).superRefine((input, context) => {
+  if (
+    input.deliveryReleaseType === "AFTER_INSTALLMENT_COUNT" &&
+    input.deliveryReleaseInstallment === undefined
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryReleaseInstallment"],
+      message: "Choose the installment release milestone",
+    });
+  }
+  if (
+    input.deliveryReleaseType === "AFTER_INSTALLMENT_COUNT" &&
+    input.deliveryReleaseInstallment !== undefined &&
+    input.deliveryReleaseInstallment > (input.numberOfInstallments ?? 60)
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryReleaseInstallment"],
+      message: "Release milestone cannot exceed the plan length",
+    });
+  }
+  if (
+    input.deliveryReleaseType === "AFTER_PERCENTAGE" &&
+    input.deliveryReleasePercentage === undefined
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryReleasePercentage"],
+      message: "Enter the required payment percentage",
+    });
+  }
+  if (
+    input.deliveryReleaseType === "AFTER_MONTHS" &&
+    input.deliveryReleaseMonths !== undefined &&
+    input.deliveryReleaseMonths > (input.numberOfInstallments ?? 60)
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryReleaseMonths"],
+      message: "Release period cannot exceed the plan length",
+    });
+  }
+  if (
+    input.deliveryReleaseType === "AFTER_MONTHS" &&
+    input.deliveryReleaseMonths === undefined
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryReleaseMonths"],
+      message: "Choose the required number of months",
+    });
+  }
+  if (
+    input.deliveryMethod === "PICKUP" &&
+    !input.pickupLocation?.trim()
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["pickupLocation"],
+      message: "Enter the pickup location",
+    });
+  }
+  if (
+    input.deliveryMethod === "DELIVERY" &&
+    !input.deliveryAddress?.trim()
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["deliveryAddress"],
+      message: "Enter the delivery address",
+    });
+  }
+  if (
+    input.recipientIsProxy &&
+    (!input.recipientName?.trim() || !input.recipientPhone?.trim())
+  ) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["recipientName"],
+      message: "Enter the recipient's name and phone number",
+    });
+  }
 });
 
 export const recordPaymentSchema = z.object({
