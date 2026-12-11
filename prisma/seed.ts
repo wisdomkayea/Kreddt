@@ -1,5 +1,8 @@
+import { loadEnvConfig } from "@next/env";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+
+loadEnvConfig(process.cwd());
 
 const prisma = new PrismaClient();
 
@@ -81,39 +84,58 @@ async function main() {
     },
   });
 
-  const group = await prisma.group.create({
-    data: {
-      name: "Market Women Monthly Ajo",
-      contributionAmount: 5000,
-      frequency: "MONTHLY",
-      startDate: new Date(),
-      totalMembers: members.length,
-      adminId: admin.id,
-    },
+  const groupName = "Market Women Monthly Ajo";
+  const existingGroup = await prisma.group.findFirst({
+    where: { name: groupName, adminId: admin.id },
   });
+  const group =
+    existingGroup ??
+    (await prisma.group.create({
+      data: {
+        name: groupName,
+        contributionAmount: 5000,
+        frequency: "MONTHLY",
+        startDate: new Date(),
+        totalMembers: members.length,
+        adminId: admin.id,
+      },
+    }));
 
   await Promise.all(
     members.map((m, i) =>
-      prisma.groupMember.create({
-        data: { groupId: group.id, userId: m.id, payoutOrder: i + 1 },
+      prisma.groupMember.upsert({
+        where: { userId_groupId: { userId: m.id, groupId: group.id } },
+        update: { payoutOrder: i + 1 },
+        create: { groupId: group.id, userId: m.id, payoutOrder: i + 1 },
       }),
     ),
   );
 
-  const product = await prisma.product.create({
-    data: { vendorId: vendor.id, name: "Samsung A15 Phone", price: 120000 },
+  const productName = "Samsung A15 Phone";
+  const existingProduct = await prisma.product.findFirst({
+    where: { vendorId: vendor.id, name: productName },
   });
+  const product =
+    existingProduct ??
+    (await prisma.product.create({
+      data: { vendorId: vendor.id, name: productName, price: 120000 },
+    }));
 
-  await prisma.installment.create({
-    data: {
-      productId: product.id,
-      customerId: customer.id,
-      totalAmount: 120000,
-      amountPaid: 0,
-      balance: 120000,
-      status: "ACTIVE",
-    },
+  const existingInstallment = await prisma.installment.findFirst({
+    where: { productId: product.id, customerId: customer.id },
   });
+  if (!existingInstallment) {
+    await prisma.installment.create({
+      data: {
+        productId: product.id,
+        customerId: customer.id,
+        totalAmount: 120000,
+        amountPaid: 0,
+        balance: 120000,
+        status: "ACTIVE",
+      },
+    });
+  }
 
   const templates = [
     {

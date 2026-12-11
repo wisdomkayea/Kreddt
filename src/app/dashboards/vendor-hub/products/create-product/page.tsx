@@ -15,6 +15,7 @@ interface CreatedProduct {
   id: string;
   name: string;
   price: string;
+  description?: string | null;
 }
 
 function StepRail({ step }: { step: CreateStep }) {
@@ -112,6 +113,7 @@ function CreateProductContent() {
         method: "POST",
         body: JSON.stringify({
           name: form.name.trim(),
+          description: form.description.trim(),
           price: Number(form.price),
           imageDataUrl: imageDataUrl ?? undefined,
         }),
@@ -242,7 +244,7 @@ function CreateProductContent() {
               <div className="mt-4">
                 <p className="mb-1.5 text-sm font-medium text-gray-700">Description</p>
                 <div className="rounded-[10px] border border-gray-200 p-3 text-sm text-gray-700">
-                  {form.description || "-"}
+                  {form.description.trim() || "No description"}
                 </div>
               </div>
             </div>

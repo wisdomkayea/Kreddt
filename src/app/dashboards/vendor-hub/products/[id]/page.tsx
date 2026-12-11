@@ -14,6 +14,7 @@ import { CheckCircle2, CirclePlus, HandCoins, Landmark, Receipt } from "lucide-r
 interface Product {
   id: string;
   name: string;
+  description?: string | null;
   price: string;
   imageUrl?: string | null;
   createdAt: string;
@@ -133,12 +134,18 @@ export default function ProductDetailPage() {
               <p className="text-sm text-gray-500">Phones & Electronics · SKU:</p>
             </div>
             <div className="flex items-center gap-2">
-              <button className="h-10 rounded-[10px] bg-primary-500 px-4 text-sm font-semibold text-white">
+              <Link
+                href={`/dashboards/vendor-hub/installments/create-installment?productId=${encodeURIComponent(product.id)}`}
+                className="inline-flex h-10 items-center rounded-[10px] bg-primary-500 px-4 text-sm font-semibold text-white"
+              >
                 Create Sale
-              </button>
-              <button className="h-10 rounded-[10px] bg-green-100 px-4 text-sm font-semibold text-primary-700">
+              </Link>
+              <Link
+                href={`/dashboards/vendor-hub/products/${encodeURIComponent(product.id)}/edit`}
+                className="inline-flex h-10 items-center rounded-[10px] bg-green-100 px-4 text-sm font-semibold text-primary-700"
+              >
                 Edit
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -152,7 +159,7 @@ export default function ProductDetailPage() {
               <div>
                 <h2 className="text-[24px] font-semibold leading-7 text-gray-900">{product.name}</h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Samsung Galaxy A15 128GB smartphone with 6.5-inch Super AMOLED display.
+                  {product.description?.trim() || "No description"}
                 </p>
                 <div className="mt-3 grid gap-3 text-sm md:grid-cols-2">
                   <div>

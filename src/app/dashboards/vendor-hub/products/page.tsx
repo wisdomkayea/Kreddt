@@ -22,6 +22,7 @@ interface Product {
 interface ProductPackageSummary {
   id: string;
   name: string;
+  description?: string | null;
   productId: string | null;
   baseTotal: number;
   discountAmount: number;

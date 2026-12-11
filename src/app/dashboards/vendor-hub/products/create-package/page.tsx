@@ -135,6 +135,7 @@ export default function CreatePackagePage() {
         method: "POST",
         body: JSON.stringify({
           name: form.name.trim(),
+          description: form.description.trim(),
           productIds: selectedRows.map((item) => item.id),
           pricingMode: packagePrice > 0 && packagePrice !== productTotal ? "MANUAL" : "NO_DISCOUNT",
           finalPrice: packagePrice > 0 && packagePrice !== productTotal ? packagePrice : undefined,
@@ -344,6 +345,12 @@ export default function CreatePackagePage() {
                         </div>
                       ))}
                     </div>
+                  </div>
+                  <div className="mt-3">
+                    <p className="mb-2 text-sm font-medium text-gray-800">Description</p>
+                    <p className="rounded-[10px] border border-gray-200 p-3 text-sm text-gray-700">
+                      {form.description.trim() || "No description"}
+                    </p>
                   </div>
                 </div>
               )}

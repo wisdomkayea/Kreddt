@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { SessionUser } from "@/types";
 import Link from "next/link";
+import headerImage from "../../../../../assets/images/Header.jpg";
 
 interface VendorDashboardData {
   totalCustomers: number;
@@ -114,7 +115,10 @@ function VendorView() {
 
   return (
     <div className="space-y-6">
-      <div className="wallet-pattern relative overflow-hidden rounded-[14px] bg-primary-600 px-8 py-10 text-white">
+      <div
+        className="relative overflow-hidden rounded-[14px] bg-cover bg-center px-8 py-10 text-white"
+        style={{ backgroundImage: `url(${headerImage.src})` }}
+      >
         <div className="relative flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white">

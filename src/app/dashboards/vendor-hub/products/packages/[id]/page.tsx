@@ -14,6 +14,7 @@ import { CheckCircle2, HandCoins, Landmark, Receipt } from "lucide-react";
 interface PackageDetail {
   id: string;
   name: string;
+  description?: string | null;
   baseTotal: number;
   discountAmount: number;
   finalTotal: number;
@@ -148,9 +149,12 @@ export default function PackageDetailPage() {
               <button className="h-10 rounded-[10px] bg-primary-500 px-4 text-sm font-semibold text-white">
                 Create Sale
               </button>
-              <button className="h-10 rounded-[10px] bg-green-100 px-4 text-sm font-semibold text-primary-700">
+              <Link
+                href={`/dashboards/vendor-hub/products/packages/${encodeURIComponent(detail.id)}/edit`}
+                className="inline-flex h-10 items-center rounded-[10px] bg-green-100 px-4 text-sm font-semibold text-primary-700"
+              >
                 Edit
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -164,7 +168,7 @@ export default function PackageDetailPage() {
               <div>
                 <h2 className="text-[24px] font-semibold leading-7 text-gray-900">{detail.name}</h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Vorem ipsum dolor sit amet, consectetur adipiscing elit.
+                  {detail.description?.trim() || "No description"}
                 </p>
                 <div className="mt-3 grid gap-3 text-sm md:grid-cols-2">
                   <div>

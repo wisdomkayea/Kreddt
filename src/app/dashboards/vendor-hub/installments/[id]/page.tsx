@@ -518,7 +518,7 @@ function InstallmentDetail({
       <section className="rounded-lg border border-line bg-white px-3 py-3.5 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[11px] font-semibold text-ink">Layaway Payment Progress</h2>
+            <h2 className="text-[11px] font-semibold text-ink">{installment.customer.name}'s Payment Progress</h2>
             <span className="rounded-sm bg-canvas px-1.5 py-0.5 text-[9px] text-ink/70">{progress.toFixed(2)}% Settled</span>
           </div>
           <p className="ledger-figure text-[11px] font-semibold text-forest-700">{naira(installment.amountPaid)} / {naira(installment.totalAmount)}</p>

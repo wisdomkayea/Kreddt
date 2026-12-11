@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card, CardBody } from "@/components/ui/Card";
@@ -107,6 +107,8 @@ function CreateInstallmentContent() {
 
   const [customerId, setCustomerId] = useState("");
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [preselectedProductId, setPreselectedProductId] = useState<string | null>(null);
+  const preselectionApplied = useRef(false);
   const [packageName, setPackageName] = useState("");
   const [packageDraftName, setPackageDraftName] = useState("");
   const [packageDraftPrice, setPackageDraftPrice] = useState("");
@@ -136,7 +138,6 @@ function CreateInstallmentContent() {
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
 
-  const [templateSelectValue, setTemplateSelectValue] = useState("NONE");
   const [appliedTemplate, setAppliedTemplate] = useState<PolicyTemplate | null>(
     null,
   );
@@ -185,6 +186,24 @@ function CreateInstallmentContent() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    setPreselectedProductId(
+      new URLSearchParams(window.location.search).get("productId"),
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!preselectedProductId || loading || preselectionApplied.current) return;
+
+    const product = products.find((item) => item.id === preselectedProductId);
+    if (!product || product.kind === "PACKAGE") return;
+
+    preselectionApplied.current = true;
+    setProductTab("PRODUCT");
+    setSelectedProductIds([product.id]);
+    setTotalAmount(String(product.price));
+  }, [loading, preselectedProductId, products]);
 
   const selectedCustomer = useMemo(
     () => customers.find((customer) => customer.id === customerId) ?? null,
@@ -1120,18 +1139,24 @@ function CreateInstallmentContent() {
                   <div className="relative">
                     <select
                       id="policy-template"
-                      value={templateSelectValue}
+                      value={appliedTemplate?.id ?? "NONE"}
                       onChange={(event) => {
                         const value = event.target.value;
-                        setTemplateSelectValue(value);
                         if (value === "NONE") {
                           setAppliedTemplate(null);
+                          setPreviewTemplate(null);
                           return;
                         }
                         const selected = templates.find(
                           (template) => template.id === value,
                         );
-                        if (selected) setPreviewTemplate(selected);
+                        if (!selected) {
+                          setAppliedTemplate(null);
+                          setPreviewTemplate(null);
+                          return;
+                        }
+                        setAppliedTemplate(selected);
+                        setPreviewTemplate(selected);
                       }}
                       className="h-[42px] w-full appearance-none rounded-lg border border-[#D5D9E0] bg-white px-3 pr-9 text-xs text-ink focus:border-forest-400 focus:outline-none focus:ring-2 focus:ring-forest-300"
                     >
@@ -1144,6 +1169,11 @@ function CreateInstallmentContent() {
                     </select>
                     <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/45" />
                   </div>
+                  <p aria-live="polite" className="mt-2 text-[10px] text-ink/55">
+                    {appliedTemplate
+                      ? `${appliedTemplate.name} will be included in this installment plan.`
+                      : "No payment policy will be attached to this plan."}
+                  </p>
                 </div>
 
               </div>
@@ -1381,7 +1411,7 @@ function CreateInstallmentContent() {
                   {previewTemplate.name}
                 </p>
                 <p className="mt-1 text-sm text-ink/50">
-                  Review before applying to this installment
+                  This policy is applied to the installment plan.
                 </p>
               </div>
               <button
@@ -1400,19 +1430,9 @@ function CreateInstallmentContent() {
 
             <div className="mt-5 flex justify-end gap-2">
               <Button
-                variant="secondary"
                 onClick={() => setPreviewTemplate(null)}
               >
-                Close
-              </Button>
-              <Button
-                onClick={() => {
-                  setAppliedTemplate(previewTemplate);
-                  setPreviewTemplate(null);
-                  success("Policy template applied.");
-                }}
-              >
-                Apply Policy Template
+                Done
               </Button>
             </div>
           </div>

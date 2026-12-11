@@ -4,11 +4,13 @@ import { hashPassword } from "@/lib/auth";
 import { randomUUID } from "crypto";
 import {
   CreateProductInput,
+  UpdateProductInput,
   CreateInstallmentInput,
   RecordPaymentInput,
   CreateWithdrawalInput,
   CreateVendorCustomerInput,
   CreateProductPackageInput,
+  UpdateProductPackageInput,
   CreatePolicyTemplateInput,
   UpdatePolicyTemplateInput,
 } from "@/lib/validation/vendor";
@@ -212,6 +214,7 @@ export async function createProduct(
       data: {
         vendorId,
         name: input.name,
+        description: input.description?.trim() || null,
         price: input.price,
         imageUrl: input.imageDataUrl ?? null,
       },
@@ -244,6 +247,66 @@ export async function createProduct(
       name: product.name,
       price: input.price,
       hasImage: Boolean(input.imageDataUrl),
+    },
+  });
+
+  return product;
+}
+
+export async function updateProduct(
+  vendorId: string,
+  productId: string,
+  input: UpdateProductInput,
+) {
+  const existing = await prisma.product.findFirst({
+    where: { id: productId, vendorId },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      price: true,
+      sourcePackage: { select: { id: true } },
+    },
+  });
+
+  if (!existing) throw new ApiError("Product not found", 404);
+  if (existing.sourcePackage) {
+    throw new ApiError(
+      "Edit products that belong to a package from package management",
+      409,
+    );
+  }
+
+  const imageUrl = input.clearImage
+    ? null
+    : input.imageDataUrl;
+  const product = await prisma.product.update({
+    where: { id: productId },
+    data: {
+      name: input.name,
+      price: input.price,
+      ...(input.description !== undefined
+        ? { description: input.description.trim() || null }
+        : {}),
+      ...(input.clearImage || input.imageDataUrl
+        ? { imageUrl }
+        : {}),
+    },
+  });
+
+  await logAudit({
+    actorId: vendorId,
+    action: "PRODUCT_UPDATED",
+    entityType: "Product",
+    entityId: product.id,
+    metadata: {
+      previousName: existing.name,
+      previousDescription: existing.description,
+      previousPrice: Number(existing.price),
+      name: product.name,
+      description: product.description,
+      price: Number(product.price),
+      imageChanged: Boolean(input.clearImage || input.imageDataUrl),
     },
   });
 
@@ -1200,6 +1263,7 @@ export async function createProductPackage(
       data: {
         vendorId,
         name: packageName,
+        description: input.description?.trim() || null,
         price: finalTotal,
       },
     });
@@ -1208,6 +1272,7 @@ export async function createProductPackage(
       Array<{
         id: string;
         name: string;
+        description: string | null;
         createdAt: Date;
         packageProductId: string;
       }>
@@ -1216,6 +1281,7 @@ export async function createProductPackage(
         "id",
         "vendorId",
         "name",
+        "description",
         "baseTotal",
         "discountAmount",
         "finalTotal",
@@ -1227,6 +1293,7 @@ export async function createProductPackage(
         ${randomUUID()},
         ${vendorId},
         ${packageName},
+        ${input.description?.trim() || null},
         ${baseTotal},
         ${discountAmount},
         ${finalTotal},
@@ -1234,7 +1301,7 @@ export async function createProductPackage(
         NOW(),
         NOW()
       )
-      RETURNING "id", "name", "createdAt", "packageProductId"
+      RETURNING "id", "name", "description", "createdAt", "packageProductId"
     `;
 
     const createdPackage = inserted[0];
@@ -1255,6 +1322,7 @@ export async function createProductPackage(
     entityId: created.packageProductId,
     metadata: {
       packageName,
+      description: input.description?.trim() || null,
       productIds: uniqueProductIds,
       productCount: uniqueProductIds.length,
       baseTotal,
@@ -1268,6 +1336,7 @@ export async function createProductPackage(
   return {
     id: created.id,
     name: created.name,
+    description: created.description,
     productId: created.packageProductId,
     baseTotal: Number(baseTotal.toFixed(2)),
     discountAmount: Number(discountAmount.toFixed(2)),
@@ -1282,11 +1351,84 @@ export async function createProductPackage(
   };
 }
 
+export async function updateProductPackage(
+  vendorId: string,
+  packageId: string,
+  input: UpdateProductPackageInput,
+) {
+  const existing = await prisma.productPackage.findFirst({
+    where: { id: packageId, vendorId },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      packageProductId: true,
+    },
+  });
+
+  if (!existing) throw new ApiError("Package not found", 404);
+
+  const packageName = input.name.trim();
+  const duplicate = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id"
+    FROM "ProductPackage"
+    WHERE "vendorId" = ${vendorId}
+      AND LOWER("name") = LOWER(${packageName})
+      AND "id" <> ${existing.id}
+    LIMIT 1
+  `;
+  if (duplicate.length > 0) {
+    throw new ApiError("A package with this name already exists", 409);
+  }
+
+  const description =
+    input.description === undefined
+      ? existing.description
+      : input.description.trim() || null;
+  const updated = await prisma.$transaction(async (tx) => {
+    const packageRow = await tx.productPackage.update({
+      where: { id: existing.id },
+      data: {
+        name: packageName,
+        ...(input.description !== undefined ? { description } : {}),
+      },
+    });
+
+    if (existing.packageProductId) {
+      await tx.product.update({
+        where: { id: existing.packageProductId },
+        data: {
+          name: packageName,
+          ...(input.description !== undefined ? { description } : {}),
+        },
+      });
+    }
+
+    return packageRow;
+  });
+
+  await logAudit({
+    actorId: vendorId,
+    action: "PRODUCT_PACKAGE_UPDATED",
+    entityType: "Product",
+    entityId: existing.packageProductId ?? updated.id,
+    metadata: {
+      previousName: existing.name,
+      previousDescription: existing.description,
+      name: updated.name,
+      description: updated.description,
+    },
+  });
+
+  return updated;
+}
+
 export async function listProductPackages(vendorId: string) {
   const packages = await prisma.$queryRaw<
     Array<{
       id: string;
       name: string;
+      description: string | null;
       createdAt: Date;
       productCount: bigint;
       baseTotal: unknown;
@@ -1298,6 +1440,7 @@ export async function listProductPackages(vendorId: string) {
     SELECT
       p."id",
       p."name",
+      p."description",
       p."baseTotal",
       p."discountAmount",
       p."finalTotal",
@@ -1314,6 +1457,7 @@ export async function listProductPackages(vendorId: string) {
   return packages.map((pkg) => ({
     id: pkg.id,
     name: pkg.name,
+    description: pkg.description,
     productId: pkg.packageProductId,
     baseTotal: Number(pkg.baseTotal ?? 0),
     discountAmount: Number(pkg.discountAmount ?? 0),

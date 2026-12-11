@@ -160,14 +160,15 @@ model Payout {
 }
 
 model Product {
-  id        String      @id @default(cuid())
-  vendorId  String
-  vendor    User        @relation("VendorProducts", fields: [vendorId], references: [id])
-  name      String
-  price     Decimal     @db.Decimal(14, 2)
-  imageUrl  String?
-  kind      ProductKind @default(STANDARD)
-  createdAt DateTime    @default(now())
+  id          String      @id @default(cuid())
+  vendorId    String
+  vendor      User        @relation("VendorProducts", fields: [vendorId], references: [id])
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(14, 2)
+  imageUrl    String?
+  kind        ProductKind @default(STANDARD)
+  createdAt   DateTime    @default(now())
 
   installments  Installment[]
   packageItems  ProductPackageItem[]
@@ -181,6 +182,7 @@ model ProductPackage {
   vendorId         String
   vendor           User     @relation("VendorPackages", fields: [vendorId], references: [id])
   name             String
+  description      String?
   baseTotal        Decimal  @default(0) @db.Decimal(14, 2)
   discountAmount   Decimal  @default(0) @db.Decimal(14, 2)
   finalTotal       Decimal  @default(0) @db.Decimal(14, 2)

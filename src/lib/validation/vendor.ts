@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const createProductSchema = z.object({
   name: z.string().min(1).max(160),
+  description: z.string().trim().max(2000).optional(),
   price: z.number().positive(),
   imageDataUrl: z
     .string()
@@ -9,6 +10,16 @@ export const createProductSchema = z.object({
     .max(2_000_000, "Product image is too large")
     .optional(),
 });
+
+export const updateProductSchema = createProductSchema
+  .extend({
+    name: z.string().trim().min(1).max(160),
+    clearImage: z.boolean().optional(),
+  })
+  .refine((input) => !(input.clearImage && input.imageDataUrl), {
+    message: "Choose a new image or remove the current image",
+    path: ["imageDataUrl"],
+  });
 
 export const createInstallmentSchema = z.object({
   productId: z.string().min(1),
@@ -150,10 +161,16 @@ export const createVendorCustomerSchema = z.object({
 
 export const createProductPackageSchema = z.object({
   name: z.string().min(2).max(120),
+  description: z.string().trim().max(2000).optional(),
   productIds: z.array(z.string().min(1)).min(1).max(100),
   pricingMode: z.enum(["NO_DISCOUNT", "DISCOUNT", "MANUAL"]),
   discountPercent: z.number().min(0).max(100).optional(),
   finalPrice: z.number().positive().optional(),
+});
+
+export const updateProductPackageSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(2000).optional(),
 });
 
 export const createPolicyTemplateSchema = z.object({
@@ -167,6 +184,7 @@ export const updatePolicyTemplateSchema = z.object({
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
+export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type CreateInstallmentInput = z.infer<typeof createInstallmentSchema>;
 export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
 export type CreateWithdrawalInput = z.infer<typeof createWithdrawalSchema>;
@@ -175,6 +193,9 @@ export type CreateVendorCustomerInput = z.infer<
 >;
 export type CreateProductPackageInput = z.infer<
   typeof createProductPackageSchema
+>;
+export type UpdateProductPackageInput = z.infer<
+  typeof updateProductPackageSchema
 >;
 export type CreatePolicyTemplateInput = z.infer<
   typeof createPolicyTemplateSchema

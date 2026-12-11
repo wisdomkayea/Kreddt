@@ -44,6 +44,7 @@ export const GET = withErrorHandling(async () => {
       select: {
         id: true,
         name: true,
+        description: true,
         price: true,
         createdAt: true,
         imageUrl: true,
