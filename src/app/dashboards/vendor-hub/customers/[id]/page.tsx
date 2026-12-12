@@ -34,7 +34,7 @@ interface InstallmentRow {
     id: string;
     amount: string;
     paidAt: string;
-    method?: "CASH" | "TRANSFER" | "SYSTEM" | "Cash" | "Transfer";
+    method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET" | "Cash" | "Transfer";
     source?: "MANUAL" | "AUTO";
     reference?: string | null;
   }>;
@@ -84,8 +84,9 @@ function nextDueLabel(installment: InstallmentRow) {
 }
 
 function paymentMethodLabel(
-  method?: "CASH" | "TRANSFER" | "SYSTEM" | "Cash" | "Transfer",
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET" | "Cash" | "Transfer",
 ) {
+  if (method === "WALLET") return "Kreddt Wallet";
   if (method === "TRANSFER" || method === "Transfer") return "Bank Transfer";
   if (method === "SYSTEM") return "System";
   return "Cash";
@@ -93,7 +94,7 @@ function paymentMethodLabel(
 
 function paymentSourceLabel(
   source?: "MANUAL" | "AUTO",
-  method?: "CASH" | "TRANSFER" | "SYSTEM" | "Cash" | "Transfer",
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET" | "Cash" | "Transfer",
 ) {
   if (source === "AUTO") return "Auto";
   if (source === "MANUAL") return "Manual";

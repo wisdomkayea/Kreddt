@@ -665,7 +665,28 @@ export async function getCustomerInstallments(customerId: string) {
   const installments = await prisma.installment.findMany({
     where: { customerId },
     include: {
-      product: true,
+      product: {
+        include: {
+          vendor: { select: { name: true } },
+          sourcePackage: {
+            include: {
+              items: {
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      price: true,
+                      imageUrl: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       customer: true,
       payments: { orderBy: { paidAt: "desc" } },
     },

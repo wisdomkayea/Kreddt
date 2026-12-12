@@ -14,7 +14,7 @@ interface Payment {
   id: string;
   amount: string;
   paidAt: string;
-  method?: "CASH" | "TRANSFER" | "SYSTEM";
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET";
   source?: "MANUAL" | "AUTO";
   reference?: string | null;
 }
@@ -39,7 +39,8 @@ function naira(n: number | string) {
   return `₦${Number(n).toLocaleString("en-NG")}`;
 }
 
-function methodLabel(method?: "CASH" | "TRANSFER" | "SYSTEM") {
+function methodLabel(method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET") {
+  if (method === "WALLET") return "Kreddt Wallet";
   if (method === "TRANSFER") return "Bank Transfer";
   if (method === "SYSTEM") return "System";
   return "Cash";
@@ -47,7 +48,7 @@ function methodLabel(method?: "CASH" | "TRANSFER" | "SYSTEM") {
 
 function paymentSourceLabel(
   source?: "MANUAL" | "AUTO",
-  method?: "CASH" | "TRANSFER" | "SYSTEM",
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET",
 ) {
   if (source === "AUTO") return "Auto";
   if (source === "MANUAL") return "Manual";

@@ -17,7 +17,7 @@ interface Payment {
   id: string;
   amount: string;
   paidAt: string;
-  method?: "CASH" | "TRANSFER" | "SYSTEM";
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET";
   source?: "MANUAL" | "AUTO";
   reference?: string | null;
 }
@@ -594,7 +594,7 @@ function InstallmentDetail({
                 <tr key={payment.id} className="text-ink/80">
                   <td className="px-3 py-3 sm:px-4">{new Date(payment.paidAt).toLocaleDateString("en-NG")}</td>
                   <td className="ledger-figure px-3 py-3 font-semibold text-ink">{naira(payment.amount)}</td>
-                  <td className="px-3 py-3">{payment.source === "AUTO" ? "Auto" : payment.method === "TRANSFER" ? "Bank Transfer" : payment.method === "CASH" ? "Cash" : "System"}</td>
+                  <td className="px-3 py-3">{payment.source === "AUTO" ? "Auto" : payment.method === "WALLET" ? "Kreddt Wallet" : payment.method === "TRANSFER" ? "Bank Transfer" : payment.method === "CASH" ? "Cash" : "System"}</td>
                   <td className="px-3 py-3">{payment.reference || "—"}</td>
                 </tr>
               ))}

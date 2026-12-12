@@ -59,11 +59,33 @@ enum PaymentMethod {
   CASH
   TRANSFER
   SYSTEM
+  WALLET
+}
+
+enum CustomerWalletTransactionType {
+  DEMO_TOP_UP
+  INSTALLMENT_PAYMENT
 }
 
 enum PaymentSource {
   MANUAL
   AUTO
+}
+
+enum PaymentIssueReason {
+  AMOUNT_INCORRECT
+  NOT_MY_PAYMENT
+  DUPLICATE_PAYMENT
+  WRONG_PURCHASE
+  DATE_OR_METHOD_INCORRECT
+  OTHER
+}
+
+enum PaymentIssueStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  RESOLVED
+  DECLINED
 }
 
 enum ProductKind {
@@ -72,13 +94,16 @@ enum ProductKind {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                String    @id @default(cuid())
+  name              String
+  email             String    @unique
+  passwordHash      String
+  phone             String?
+  avatarUrl         String?   @db.Text
+  passwordChangedAt DateTime?
+  role              Role
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   // Ajo relations
   groupsOwned   Group[]        @relation("GroupAdmin")
@@ -91,7 +116,9 @@ model User {
   productPackages   ProductPackage[]       @relation("VendorPackages")
   policyTemplates   VendorPolicyTemplate[] @relation("VendorPolicyTemplates")
   installments      Installment[]          @relation("CustomerInstallments")
+  customerWallet    CustomerWallet?
   walletWithdrawals WalletWithdrawal[]     @relation("VendorWithdrawals")
+  paymentIssues     PaymentIssue[]         @relation("CustomerPaymentIssues")
 
   auditLogs AuditLog[]
 
@@ -266,16 +293,61 @@ model VendorPolicyTemplate {
 }
 
 model Payment {
-  id            String        @id @default(cuid())
-  installmentId String
-  installment   Installment   @relation(fields: [installmentId], references: [id], onDelete: Cascade)
-  amount        Decimal       @db.Decimal(14, 2)
-  paidAt        DateTime      @default(now())
-  method        PaymentMethod @default(SYSTEM)
-  source        PaymentSource @default(MANUAL)
-  reference     String?
+  id                String                     @id @default(cuid())
+  installmentId     String
+  installment       Installment                @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+  amount            Decimal                    @db.Decimal(14, 2)
+  paidAt            DateTime                   @default(now())
+  method            PaymentMethod              @default(SYSTEM)
+  source            PaymentSource              @default(MANUAL)
+  reference         String?
+  issues            PaymentIssue[]
+  walletTransaction CustomerWalletTransaction?
 
   @@index([installmentId])
+}
+
+model CustomerWallet {
+  id         String   @id @default(cuid())
+  customerId String   @unique
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  balance    Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  transactions CustomerWalletTransaction[]
+}
+
+model CustomerWalletTransaction {
+  id        String                        @id @default(cuid())
+  walletId  String
+  wallet    CustomerWallet                @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  paymentId String?                       @unique
+  payment   Payment?                      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  type      CustomerWalletTransactionType
+  amount    Decimal                       @db.Decimal(14, 2)
+  reference String                        @unique
+  memo      String
+  createdAt DateTime                      @default(now())
+
+  @@index([walletId, createdAt])
+}
+
+model PaymentIssue {
+  id                String             @id @default(cuid())
+  paymentId         String
+  payment           Payment            @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          User               @relation("CustomerPaymentIssues", fields: [customerId], references: [id], onDelete: Cascade)
+  reason            PaymentIssueReason
+  details           String?            @db.Text
+  attachmentDataUrl String?            @db.Text
+  status            PaymentIssueStatus @default(SUBMITTED)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([paymentId, status])
+  @@index([customerId, createdAt])
 }
 
 /// Money the vendor moves out of their Kreddt wallet to an external bank account.

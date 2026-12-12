@@ -89,9 +89,24 @@ const NAV: Record<Role, { href: string; label: string; icon: any }[]> = {
       icon: LayoutDashboard,
     },
     {
+      href: "/dashboards/vendor-customer/my-purchases",
+      label: "My Purchases",
+      icon: ShoppingBag,
+    },
+    {
       href: "/dashboards/vendor-customer/installments",
       label: "My installments",
       icon: Store,
+    },
+    {
+      href: "/dashboards/vendor-customer/payment",
+      label: "Payment",
+      icon: Wallet,
+    },
+    {
+      href: "/dashboards/vendor-customer/settings",
+      label: "Settings",
+      icon: Settings,
     },
   ],
 };

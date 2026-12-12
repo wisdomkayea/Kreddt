@@ -52,6 +52,8 @@ prisma/
    # then edit DATABASE_URL to point at your Postgres instance
    # (Supabase / Neon / Railway / local Postgres all work)
    ```
+   Set `DEMO_WALLET_ENABLED="true"` only when using an isolated demo database.
+   Demo top-ups simulate funds; they do not process or verify real bank transfers.
 
 3. **Set up the database**
 
@@ -76,10 +78,10 @@ npm run db:check
 
 This verifies:
 
-- Required tables (`User`, `Product`, `Installment`, `Payment`, `WalletWithdrawal`, `ProductPackage`, `ProductPackageItem`, `VendorPolicyTemplate`, `AuditLog`)
+- Required tables (`User`, `Product`, `Installment`, `Payment`, `WalletWithdrawal`, `CustomerWallet`, `CustomerWalletTransaction`, `ProductPackage`, `ProductPackageItem`, `VendorPolicyTemplate`, `AuditLog`)
 - Required Installment policy columns
 - Required indexes/foreign keys
-- Required migrations (`0006_policy_templates`, `0007_policy_schema_repair`)
+- Required migrations (`0006_policy_templates`, `0007_policy_schema_repair`, `0015_customer_wallet`)
 - Basic role data presence (`VENDOR`, `CUSTOMER`)
 
 If connectivity fails:

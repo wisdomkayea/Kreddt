@@ -10,7 +10,7 @@ const prisma = new PrismaClient();
 
 async function tableExists(tableName: string) {
   const rows = await prisma.$queryRaw<Array<{ exists: string | null }>>`
-    SELECT to_regclass(${`public.${tableName}`}) AS "exists"
+    SELECT to_regclass(${`public."${tableName}"`})::text AS "exists"
   `;
   return Boolean(rows[0]?.exists);
 }
@@ -73,6 +73,8 @@ async function main() {
     "Installment",
     "Payment",
     "WalletWithdrawal",
+    "CustomerWallet",
+    "CustomerWalletTransaction",
     "ProductPackage",
     "ProductPackageItem",
     "VendorPolicyTemplate",
@@ -108,6 +110,9 @@ async function main() {
     "VendorPolicyTemplate_vendorId_idx",
     "VendorPolicyTemplate_vendorId_name_key",
     "WalletWithdrawal_vendorId_idx",
+    "CustomerWallet_customerId_key",
+    "CustomerWalletTransaction_walletId_createdAt_idx",
+    "CustomerWalletTransaction_reference_key",
   ];
 
   for (const index of requiredIndexes) {
@@ -121,6 +126,8 @@ async function main() {
     "Installment_policyTemplateId_fkey",
     "VendorPolicyTemplate_vendorId_fkey",
     "WalletWithdrawal_vendorId_fkey",
+    "CustomerWallet_customerId_fkey",
+    "CustomerWalletTransaction_walletId_fkey",
   ];
 
   for (const constraint of requiredConstraints) {
@@ -137,6 +144,10 @@ async function main() {
   checks.push({
     name: "migration:0007_policy_schema_repair",
     passed: await migrationApplied("0007_policy_schema_repair"),
+  });
+  checks.push({
+    name: "migration:0015_customer_wallet",
+    passed: await migrationApplied("0015_customer_wallet"),
   });
 
   const vendors = await roleCount("VENDOR");
@@ -166,7 +177,7 @@ async function main() {
     return;
   }
 
-  console.log("\nDB CHECK PASSED: vendor-hub database checklist is complete.");
+  console.log("\nDB CHECK PASSED: dashboard database checklist is complete.");
 }
 
 main()

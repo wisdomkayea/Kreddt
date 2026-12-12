@@ -24,7 +24,7 @@ interface Payment {
   id: string;
   amount: string;
   paidAt: string;
-  method?: "CASH" | "TRANSFER" | "SYSTEM";
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET";
   source?: "MANUAL" | "AUTO";
   reference?: string | null;
 }
@@ -56,7 +56,7 @@ interface LedgerRow {
   amountRecorded: number;
   source: "Manual" | "Auto";
   paidAt: string;
-  method: "Transfer" | "Cash" | "System";
+  method: "Transfer" | "Cash" | "System" | "Kreddt Wallet";
   reference: string;
 }
 
@@ -86,7 +86,8 @@ function initials(name: string) {
   return words.map((word) => word[0]?.toUpperCase() ?? "").join("") || "CU";
 }
 
-function toMethodLabel(method?: "CASH" | "TRANSFER" | "SYSTEM") {
+function toMethodLabel(method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET") {
+  if (method === "WALLET") return "Kreddt Wallet";
   if (method === "TRANSFER") return "Transfer";
   if (method === "SYSTEM") return "System";
   return "Cash";
@@ -94,7 +95,7 @@ function toMethodLabel(method?: "CASH" | "TRANSFER" | "SYSTEM") {
 
 function toPaymentSource(
   source?: "MANUAL" | "AUTO",
-  method?: "CASH" | "TRANSFER" | "SYSTEM",
+  method?: "CASH" | "TRANSFER" | "SYSTEM" | "WALLET",
 ) {
   if (source === "AUTO") return "Auto";
   if (source === "MANUAL") return "Manual";

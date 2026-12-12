@@ -146,6 +146,31 @@ export const recordPaymentSchema = z.object({
   reference: z.string().min(1).max(120).optional(),
 });
 
+export const createPaymentIssueSchema = z.object({
+  paymentId: z.string().min(1),
+  reason: z.enum([
+    "AMOUNT_INCORRECT",
+    "NOT_MY_PAYMENT",
+    "DUPLICATE_PAYMENT",
+    "WRONG_PURCHASE",
+    "DATE_OR_METHOD_INCORRECT",
+    "OTHER",
+  ]),
+  details: z.string().trim().max(2000).optional(),
+  attachmentDataUrl: z
+    .string()
+    .regex(
+      /^data:(image\/(png|jpeg|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/,
+      "Attachment must be a PNG, JPG, GIF, or PDF file",
+    )
+    .max(14_000_000, "Attachment must be 10 MB or smaller")
+    .optional(),
+});
+
+export const updatePaymentIssueStatusSchema = z.object({
+  status: z.enum(["UNDER_REVIEW", "RESOLVED", "DECLINED"]),
+});
+
 export const createWithdrawalSchema = z.object({
   amount: z.number().positive(),
   bankName: z.string().min(2).max(120),
