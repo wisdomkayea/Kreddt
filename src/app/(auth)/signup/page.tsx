@@ -1,171 +1,816 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Landmark } from "lucide-react";
-import { Input, Label } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  CloudUpload,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import {
+  AuthAccountPrompt,
+  AuthCard,
+  AuthField,
+  AuthFrame,
+  authInputClassName,
+  authPrimaryButtonClassName,
+} from "@/components/auth/AuthFrame";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/client";
 import { roleHomePath } from "@/lib/role-routes";
 import type { Role } from "@/types";
-import KreddtIcon from "../../../../assets/icons/Kreddt-icon.svg";
-import Image from "next/image";
 
-const ROLES = [
-  // { value: "ADMIN", label: "Group admin", hint: "I run an Ajo/Esusu group" },
-  // { value: "MEMBER", label: "Member", hint: "I contribute to a group" },
-  { value: "VENDOR", label: "Vendor", hint: "I sell on installments" },
-  {
-    value: "CUSTOMER",
-    label: "Customer",
-    hint: "I'm paying for something in installments",
-  },
+type SignupStep = "account" | "business" | "verification" | "complete";
+type BusinessEntityType =
+  | "OWNER"
+  | "PARTNERSHIP"
+  | "LIMITED_LIABILITY"
+  | "OTHER";
+
+type BusinessProfile = {
+  registeredName: string;
+  entityType: BusinessEntityType;
+  description: string;
+  phoneLine: string;
+  registrationNumber?: string | null;
+  documentFileName?: string | null;
+  verificationStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "SKIPPED";
+  hasDocument?: boolean;
+};
+
+const EMPTY_BUSINESS_PROFILE = {
+  registeredName: "",
+  entityType: "" as BusinessEntityType | "",
+  description: "",
+  phoneLine: "",
+};
+
+const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
+const ACCEPTED_DOCUMENT_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+]);
+
+const entityOptions: Array<{ value: BusinessEntityType; label: string }> = [
+  { value: "OWNER", label: "Owner" },
+  { value: "PARTNERSHIP", label: "Partnership" },
+  { value: "LIMITED_LIABILITY", label: "Limited Liability (LTD/PLC)" },
+  { value: "OTHER", label: "Other Registered Form" },
 ];
 
 export default function SignupPage() {
   const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [step, setStep] = useState<SignupStep>("account");
   const [form, setForm] = useState({
     name: "",
+    phone: "",
     email: "",
     password: "",
-    role: "ADMIN",
+    confirmPassword: "",
+    role: "VENDOR" as "VENDOR" | "CUSTOMER",
   });
+  const [business, setBusiness] = useState(EMPTY_BUSINESS_PROFILE);
+  const [registrationNumber, setRegistrationNumber] = useState("");
+  const [document, setDocument] = useState<File | null>(null);
+  const [fileError, setFileError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
   const { success, presentError } = useNotifier();
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    const requestedStep = new URLSearchParams(window.location.search).get(
+      "step",
+    );
+    if (
+      requestedStep !== "business" &&
+      requestedStep !== "verification" &&
+      requestedStep !== "complete"
+    ) {
+      return;
+    }
+
+    setStep(requestedStep);
+    void apiFetch<{ profile: BusinessProfile | null }>(
+      "/api/vendor/business-profile",
+    )
+      .then(({ profile }) => {
+        if (!profile) {
+          setStep("business");
+          return;
+        }
+        setBusiness({
+          registeredName: profile.registeredName,
+          entityType: profile.entityType,
+          description: profile.description,
+          phoneLine: profile.phoneLine,
+        });
+        setRegistrationNumber(profile.registrationNumber ?? "");
+        setVerificationPending(profile.verificationStatus === "PENDING");
+        if (requestedStep === "complete") {
+          setVerificationPending(profile.verificationStatus === "PENDING");
+        }
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Error &&
+          "status" in error &&
+          error.status === 401
+        ) {
+          router.replace("/login");
+          return;
+        }
+        setFormError(
+          error instanceof Error
+            ? error.message
+            : "Could not load your saved business details.",
+        );
+      });
+  }, [router]);
+
+  function moveToStep(nextStep: SignupStep) {
+    setFormError("");
+    setStep(nextStep);
+    const url = new URL(window.location.href);
+    if (nextStep === "account") {
+      url.searchParams.delete("step");
+    } else {
+      url.searchParams.set("step", nextStep);
+    }
+    window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+  }
+
+  async function handleCreateAccount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError("");
+
+    if (form.password.length < 8) {
+      setFormError("Password must be at least 8 characters.");
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+
     setLoading(true);
     try {
       const result = await apiFetch<{ user: { role: Role } }>(
         "/api/auth/signup",
         {
           method: "POST",
-          body: JSON.stringify(form),
+          body: JSON.stringify({
+            name: form.name.trim(),
+            phone: form.phone.trim(),
+            email: form.email.trim(),
+            password: form.password,
+            role: form.role,
+          }),
         },
       );
 
       try {
         const supabase = createClient();
         await supabase.auth.signUp({
-          email: form.email,
+          email: form.email.trim(),
           password: form.password,
           options: {
             data: {
-              name: form.name,
+              name: form.name.trim(),
               role: form.role,
             },
           },
         });
       } catch {
-        // The local account is already created by the API route; Supabase is an optional companion session.
+        // The Kreddt account is created by the API even if optional Supabase auth is unavailable.
       }
 
       success("Account created successfully.");
+      if (result.user.role === "VENDOR") {
+        moveToStep("business");
+        return;
+      }
       router.push(roleHomePath(result.user.role));
       router.refresh();
-    } catch (err) {
-      presentError(err, "Could not create your account");
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not create your account",
+      );
+      presentError(error, "Could not create your account");
     } finally {
       setLoading(false);
     }
   }
 
-  return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-8 sm:py-12">
-      <div className="w-full max-w-md">
-        <Link href="/">
+  async function handleSaveBusiness(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setFormError("");
+    try {
+      await apiFetch("/api/vendor/business-profile", {
+        method: "PUT",
+        body: JSON.stringify(business),
+      });
+      moveToStep("verification");
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : "Could not save your business details.",
+      );
+      presentError(error, "Could not save business information");
+    } finally {
+      setLoading(false);
+    }
+  }
 
-        <div className="mb-8 flex items-center justify-center gap-2">
-          {/*   <Landmark className="h-5 w-5 text-forest-600" />
-            <span className="font-display italic text-xl">Kreddt</span>
-           */}
+  function chooseDocument(file?: File) {
+    setFileError("");
+    if (!file) {
+      setDocument(null);
+      return;
+    }
+    if (!ACCEPTED_DOCUMENT_TYPES.has(file.type)) {
+      setDocument(null);
+      setFileError("Choose a PDF, JPG, or PNG file.");
+      return;
+    }
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      setDocument(null);
+      setFileError("The document must be 5 MB or smaller.");
+      return;
+    }
+    setDocument(file);
+  }
 
-          <div>
-            <Image src={KreddtIcon} alt="" width={45} height={45} />
-          </div>
-          <div className="flex flex-col items-center ">
-           <span className="font-display text-sm font-semibold text-ink">
-            Kreddt
-           </span>
-          </div>
+  async function handleSubmitVerification(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    if (!document) {
+      setFileError("Upload your CAC registration document.");
+      return;
+    }
+
+    setLoading(true);
+    setFormError("");
+    setFileError("");
+    try {
+      const formData = new FormData();
+      formData.set("registrationNumber", registrationNumber.trim());
+      formData.set("document", document);
+      await apiFetch("/api/vendor/business-profile/verification", {
+        method: "POST",
+        body: formData,
+      });
+      setVerificationPending(true);
+      moveToStep("complete");
+    } catch (error) {
+      setFileError(
+        error instanceof Error
+          ? error.message
+          : "The document could not be uploaded. Try again.",
+      );
+      presentError(error, "Could not submit business verification");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSkipVerification() {
+    setLoading(true);
+    setFormError("");
+    try {
+      await apiFetch("/api/vendor/business-profile/skip", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setVerificationPending(false);
+      moveToStep("complete");
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not save your choice.",
+      );
+      presentError(error, "Could not skip verification");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderAccountStep() {
+    return (
+      <div className="w-full max-w-[348px]">
+        <div className="mb-6 text-center">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+            Create Your Account
+          </h1>
+          <p className="mt-1 text-sm leading-relaxed text-auth-muted">
+            Set up your account in a few minutes. You can add your business
+            details next.
+          </p>
         </div>
-        </Link>
-        <Card className="p-5 sm:p-6">
-          <h1 className="font-display text-2xl">Create your account</h1>
-          <p className="mt-1 text-sm text-ink/50">Set up in under a minute.</p>
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <Label htmlFor="name">Full name</Label>
-              <Input
+        <AuthCard>
+          <form onSubmit={handleCreateAccount} className="space-y-3.5">
+            <AuthField id="name" label="Full Name">
+              <input
                 id="name"
+                name="name"
+                autoComplete="name"
                 required
+                minLength={2}
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setForm({ ...form, name: event.target.value })
+                }
               />
-            </div>
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input
+            </AuthField>
+            <AuthField id="phone" label="Phone Number">
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                required
+                minLength={7}
+                maxLength={20}
+                value={form.phone}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setForm({ ...form, phone: event.target.value })
+                }
+              />
+            </AuthField>
+            <AuthField id="email" label="Email Address">
+              <input
                 id="email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setForm({ ...form, email: event.target.value })
+                }
               />
-            </div>
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={8}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </div>
-            <div>
-              <p className="block text-xs font-medium tracking-wide text-ink/50 mb-1.5">
-                I am a…
+            </AuthField>
+            <AuthField id="password" label="Password">
+              <div className="relative">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={form.password}
+                  className={`${authInputClassName} pr-11`}
+                  onChange={(event) =>
+                    setForm({ ...form, password: event.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-md text-auth-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs text-auth-muted">
+                Use at least 8 characters (Strong Password)
               </p>
+            </AuthField>
+            <AuthField id="confirmPassword" label="Confirm Password">
+              <div className="relative">
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  value={form.confirmPassword}
+                  aria-invalid={Boolean(formError)}
+                  className={`${authInputClassName} pr-11`}
+                  onChange={(event) =>
+                    setForm({ ...form, confirmPassword: event.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={
+                    showConfirmPassword ? "Hide password" : "Show password"
+                  }
+                  onClick={() => setShowConfirmPassword((value) => !value)}
+                  className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center rounded-r-md text-auth-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </AuthField>
+
+            <fieldset>
+              <legend className="mb-1.5 text-xs font-medium text-auth-ink">
+                I am a...
+              </legend>
               <div className="grid grid-cols-2 gap-2">
-                {ROLES.map((r) => (
-                  <button
-                    type="button"
-                    key={r.value}
-                    onClick={() => setForm({ ...form, role: r.value })}
-                    className={`rounded-md border px-3 py-2 text-left text-xs leading-relaxed transition-colors ${
-                      form.role === r.value
-                        ? "border-forest-500 bg-forest-50 text-forest-700"
-                        : "border-line text-ink/60 hover:border-forest-300"
+                {[
+                  { value: "VENDOR", label: "Vendor" },
+                  { value: "CUSTOMER", label: "Customer" },
+                ].map((option) => (
+                  <label
+                    key={option.value}
+                    className={`flex cursor-pointer items-center justify-center rounded-md border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-primary/30 ${
+                      form.role === option.value
+                        ? "border-primary bg-primary/10 font-semibold text-primary-strong"
+                        : "border-auth-border text-auth-muted hover:border-primary"
                     }`}
                   >
-                    <span className="block font-medium">{r.label}</span>
-                    <span className="block text-[11px] opacity-70">
-                      {r.hint}
-                    </span>
-                  </button>
+                    <input
+                      type="radio"
+                      name="role"
+                      value={option.value}
+                      checked={form.role === option.value}
+                      onChange={() =>
+                        setForm({
+                          ...form,
+                          role: option.value as "VENDOR" | "CUSTOMER",
+                        })
+                      }
+                      className="sr-only"
+                    />
+                    {option.label}
+                  </label>
                 ))}
               </div>
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Creating account…" : "Create account"}
-            </Button>
+            </fieldset>
+
+            {formError && (
+              <p role="alert" className="text-xs text-auth-error">
+                {formError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={loading}
+              className={authPrimaryButtonClassName}
+            >
+              {loading ? "Creating account..." : "Next"}
+            </button>
           </form>
-        </Card>
-        <p className="mt-4 text-center text-sm text-ink/50">
+        </AuthCard>
+        <AuthAccountPrompt>
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-forest-700">
+          <Link
+            href="/login"
+            className="font-semibold text-primary-strong hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
             Log in
           </Link>
-        </p>
+        </AuthAccountPrompt>
       </div>
-    </div>
+    );
+  }
+
+  function renderBusinessStep() {
+    return (
+      <div className="w-full max-w-[348px]">
+        <div className="mb-6 text-center">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+            Tell us about your business
+          </h1>
+          <p className="mt-1 text-sm leading-relaxed text-auth-muted">
+            This helps us set up Kreddt the way your business works and
+            calibrate underwriting limits.
+          </p>
+        </div>
+        <AuthCard>
+          <form onSubmit={handleSaveBusiness} className="space-y-5">
+            <AuthField id="registeredName" label="Registered or trading name">
+              <input
+                id="registeredName"
+                required
+                maxLength={160}
+                value={business.registeredName}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setBusiness({
+                    ...business,
+                    registeredName: event.target.value,
+                  })
+                }
+              />
+            </AuthField>
+            <AuthField id="entityType" label="Business Entity Type">
+              <select
+                id="entityType"
+                required
+                value={business.entityType}
+                className={`${authInputClassName} appearance-auto`}
+                onChange={(event) =>
+                  setBusiness({
+                    ...business,
+                    entityType: event.target.value as BusinessEntityType,
+                  })
+                }
+              >
+                <option value="" disabled>
+                  Select business type
+                </option>
+                {entityOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </AuthField>
+            <AuthField id="description" label="Business Description">
+              <textarea
+                id="description"
+                required
+                minLength={10}
+                maxLength={2000}
+                rows={4}
+                value={business.description}
+                placeholder="Describe what your business does"
+                className={`${authInputClassName} h-auto min-h-24 resize-y py-2.5`}
+                onChange={(event) =>
+                  setBusiness({
+                    ...business,
+                    description: event.target.value,
+                  })
+                }
+              />
+            </AuthField>
+            <AuthField id="phoneLine" label="Business Phone Line">
+              <input
+                id="phoneLine"
+                type="tel"
+                required
+                minLength={7}
+                maxLength={20}
+                value={business.phoneLine}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setBusiness({ ...business, phoneLine: event.target.value })
+                }
+              />
+            </AuthField>
+            {formError && (
+              <p role="alert" className="text-xs text-auth-error">
+                {formError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={loading}
+              className={authPrimaryButtonClassName}
+            >
+              {loading ? "Saving..." : "Next"}
+            </button>
+          </form>
+        </AuthCard>
+      </div>
+    );
+  }
+
+  function renderVerificationStep() {
+    return (
+      <div className="w-full max-w-[348px]">
+        <div className="mb-6 text-center">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+            Verify Your Business
+          </h1>
+          <p className="mt-1 text-sm leading-relaxed text-auth-muted">
+            Verified businesses build more trust with installment customers on
+            Kreddt.
+          </p>
+        </div>
+
+        <div className="mb-4 flex gap-3 bg-amber-100 px-4 py-3 text-xs leading-relaxed text-auth-muted">
+          <LockKeyhole className="mt-0.5 size-4 shrink-0 text-primary-strong" />
+          <p>
+            Your CAC details help confirm that your business is registered.
+            Your document is stored privately and only accessed for verification.
+          </p>
+        </div>
+
+        <AuthCard>
+          <form onSubmit={handleSubmitVerification} className="space-y-5">
+            <AuthField
+              id="registrationNumber"
+              label="CAC Registration Number / RC Number"
+            >
+              <input
+                id="registrationNumber"
+                required
+                minLength={3}
+                maxLength={60}
+                value={registrationNumber}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setRegistrationNumber(event.target.value)
+                }
+              />
+            </AuthField>
+
+            <div>
+              <input
+                ref={fileInput}
+                id="document"
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
+                className="sr-only"
+                onChange={(event) => chooseDocument(event.target.files?.[0])}
+              />
+              {document ? (
+                <div className="flex min-h-[148px] flex-col items-center justify-center rounded-xl border border-dashed border-primary bg-primary/5 px-4 py-5 text-center">
+                  <span className="mb-3 flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
+                    <CheckCircle2 className="size-5" aria-hidden="true" />
+                  </span>
+                  <p className="text-sm font-semibold text-auth-ink">
+                    {document.name}
+                  </p>
+                  <p className="mt-1 text-xs text-auth-muted">
+                    Ready to submit · {(document.size / (1024 * 1024)).toFixed(2)} MB
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      chooseDocument(undefined);
+                      if (fileInput.current) fileInput.current.value = "";
+                    }}
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-auth-muted hover:text-auth-ink focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    Clear Upload
+                  </button>
+                </div>
+              ) : (
+                <label
+                  htmlFor="document"
+                  className="flex min-h-[148px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-auth-border bg-background px-4 py-5 text-center transition-colors hover:border-primary focus-within:ring-2 focus-within:ring-primary/30"
+                >
+                  <span className="mb-3 flex size-10 items-center justify-center rounded-full bg-auth-background text-auth-muted">
+                    <CloudUpload className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-sm font-semibold text-primary-strong">
+                    Click to upload
+                    <span className="font-normal text-auth-muted">
+                      {" "}
+                      or browse files
+                    </span>
+                  </span>
+                  <span className="mt-1 text-xs text-auth-muted">
+                    PDF, JPG, or PNG (max. 4 MB)
+                  </span>
+                </label>
+              )}
+              {fileError && (
+                <p role="alert" className="mt-2 text-xs text-auth-error">
+                  {fileError}
+                </p>
+              )}
+            </div>
+
+            {formError && (
+              <p role="alert" className="text-xs text-auth-error">
+                {formError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={loading}
+              className={authPrimaryButtonClassName}
+            >
+              {loading ? (
+                <>
+                  <RefreshCw className="size-4 animate-spin" aria-hidden="true" />
+                  Uploading Document...
+                </>
+              ) : (
+                "Submit for Verification"
+              )}
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleSkipVerification}
+              className="inline-flex min-h-[42px] w-full items-center justify-center rounded-md border border-primary px-4 py-2.5 text-sm font-semibold text-primary-strong transition hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+            >
+              Skip for Now
+            </button>
+            <p className="text-center text-xs leading-relaxed text-auth-muted">
+              You can complete verification later from your account settings.
+            </p>
+          </form>
+        </AuthCard>
+      </div>
+    );
+  }
+
+  function renderCompleteStep() {
+    return (
+      <div className="w-full max-w-[430px] text-center">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary-strong">
+          <CheckCircle2 className="size-6" aria-hidden="true" />
+        </span>
+        <h1 className="mt-5 font-heading text-2xl font-semibold tracking-tight">
+          Your Kreddt workspace is ready
+        </h1>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-auth-muted">
+          Start adding your customers, products and payment plans to sell on
+          installment with confidence.
+        </p>
+
+        <ul className="mx-auto mt-8 max-w-[330px] space-y-3 text-left text-sm">
+          {[
+            "Account created",
+            "Business profile configured",
+            "Business details and category saved",
+            "Workspace tailored",
+          ].map((item) => (
+            <li key={item} className="flex items-center gap-2.5">
+              <Check
+                className="size-4 shrink-0 text-primary-strong"
+                aria-hidden="true"
+              />
+              {item}
+            </li>
+          ))}
+          <li className="flex items-center gap-2.5">
+            {verificationPending ? (
+              <RefreshCw
+                className="size-4 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
+            ) : (
+              <AlertTriangle
+                className="size-4 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
+            )}
+            <span>
+              Business verification{" "}
+              {verificationPending ? "pending review" : "not submitted"}
+            </span>
+          </li>
+        </ul>
+
+        <div className="mx-auto mt-6 flex max-w-[348px] items-center gap-2 bg-amber-100 px-4 py-3 text-left text-xs text-auth-muted">
+          <LockKeyhole className="size-4 shrink-0 text-primary-strong" />
+          {verificationPending
+            ? "Account verification pending"
+            : "You can complete business verification later from your account settings."}
+        </div>
+
+        <Link
+          href={roleHomePath("VENDOR")}
+          className={`${authPrimaryButtonClassName} mx-auto mt-8 max-w-[300px]`}
+        >
+          Go to Dashboard
+        </Link>
+        <button
+          type="button"
+          onClick={() => moveToStep("business")}
+          className="mx-auto mt-5 inline-flex items-center gap-2 text-xs text-auth-muted hover:text-auth-ink focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Back to business information
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <AuthFrame badge={form.role === "VENDOR" ? "Vendor" : undefined}>
+      {step === "account" && renderAccountStep()}
+      {step === "business" && renderBusinessStep()}
+      {step === "verification" && renderVerificationStep()}
+      {step === "complete" && renderCompleteStep()}
+    </AuthFrame>
   );
 }

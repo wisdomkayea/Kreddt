@@ -54,6 +54,17 @@ prisma/
    ```
    Set `DEMO_WALLET_ENABLED="true"` only when using an isolated demo database.
    Demo top-ups simulate funds; they do not process or verify real bank transfers.
+   For password reset email, set `APP_BASE_URL` to the canonical app URL, plus a
+   verified Resend `EMAIL_FROM` address and `RESEND_API_KEY`. Reset links expire
+   after 30 minutes. CAC verification files are limited to 4 MB and stored in
+   private database rows; only the owning vendor can retrieve their document.
+
+   Apply the pending migrations before testing the new vendor onboarding or
+   password reset endpoints:
+
+   ```bash
+   npx prisma migrate deploy
+   ```
 
 3. **Set up the database**
 
@@ -78,10 +89,10 @@ npm run db:check
 
 This verifies:
 
-- Required tables (`User`, `Product`, `Installment`, `Payment`, `WalletWithdrawal`, `CustomerWallet`, `CustomerWalletTransaction`, `ProductPackage`, `ProductPackageItem`, `VendorPolicyTemplate`, `AuditLog`)
+- Required tables (`User`, `Product`, `Installment`, `Payment`, `WalletWithdrawal`, `CustomerWallet`, `CustomerWalletTransaction`, `VendorBusinessProfile`, `PasswordResetToken`, `ProductPackage`, `ProductPackageItem`, `VendorPolicyTemplate`, `AuditLog`)
 - Required Installment policy columns
 - Required indexes/foreign keys
-- Required migrations (`0006_policy_templates`, `0007_policy_schema_repair`, `0015_customer_wallet`)
+- Required migrations (`0006_policy_templates`, `0007_policy_schema_repair`, `0015_customer_wallet`, `0016_auth_onboarding`)
 - Basic role data presence (`VENDOR`, `CUSTOMER`)
 
 If connectivity fails:

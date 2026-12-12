@@ -15,6 +15,21 @@ enum Role {
   CUSTOMER
 }
 
+enum BusinessEntityType {
+  OWNER
+  PARTNERSHIP
+  LIMITED_LIABILITY
+  OTHER
+}
+
+enum BusinessVerificationStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  SKIPPED
+}
+
 enum Frequency {
   DAILY
   WEEKLY
@@ -121,8 +136,38 @@ model User {
   paymentIssues     PaymentIssue[]         @relation("CustomerPaymentIssues")
 
   auditLogs AuditLog[]
+  businessProfile VendorBusinessProfile?
+  passwordResetToken PasswordResetToken?
 
   @@index([email])
+}
+
+model VendorBusinessProfile {
+  id                   String                     @id @default(cuid())
+  vendorId             String                     @unique
+  vendor               User                       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  registeredName       String
+  entityType           BusinessEntityType
+  description          String                     @db.Text
+  phoneLine            String
+  registrationNumber   String?
+  documentFileName     String?
+  documentMimeType     String?
+  documentData         Bytes?
+  verificationStatus   BusinessVerificationStatus @default(DRAFT)
+  submittedAt          DateTime?
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 }
 
 model Group {

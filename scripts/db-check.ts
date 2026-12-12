@@ -75,6 +75,8 @@ async function main() {
     "WalletWithdrawal",
     "CustomerWallet",
     "CustomerWalletTransaction",
+    "VendorBusinessProfile",
+    "PasswordResetToken",
     "ProductPackage",
     "ProductPackageItem",
     "VendorPolicyTemplate",
@@ -148,6 +150,10 @@ async function main() {
   checks.push({
     name: "migration:0015_customer_wallet",
     passed: await migrationApplied("0015_customer_wallet"),
+  });
+  checks.push({
+    name: "migration:0016_auth_onboarding",
+    passed: await migrationApplied("0016_auth_onboarding"),
   });
 
   const vendors = await roleCount("VENDOR");

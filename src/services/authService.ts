@@ -4,16 +4,26 @@ import { ApiError } from "@/lib/api-response";
 import { SignupInput, LoginInput } from "@/lib/validation/auth";
 
 export async function signup(input: SignupInput) {
-  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  const email = input.email.trim().toLowerCase();
+  const phone = input.phone?.trim();
+  const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     throw new ApiError("An account with this email already exists", 409);
+  }
+
+  if (phone) {
+    const existingPhone = await prisma.user.findFirst({ where: { phone } });
+    if (existingPhone) {
+      throw new ApiError("An account with this phone number already exists", 409);
+    }
   }
 
   const passwordHash = await hashPassword(input.password);
   const user = await prisma.user.create({
     data: {
       name: input.name,
-      email: input.email,
+      email,
+      phone,
       passwordHash,
       role: input.role
     }
@@ -30,7 +40,20 @@ export async function signup(input: SignupInput) {
 }
 
 export async function login(input: LoginInput) {
-  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  const identifier = input.email.trim();
+  const emailIdentifier = identifier.includes("@");
+  let user = emailIdentifier
+    ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() } })
+    : null;
+
+  if (!user) {
+    const matches = await prisma.user.findMany({
+      where: { phone: identifier },
+      take: 2,
+    });
+    user = matches.length === 1 ? matches[0] : null;
+  }
+
   if (!user) {
     throw new ApiError("Invalid email or password", 401);
   }

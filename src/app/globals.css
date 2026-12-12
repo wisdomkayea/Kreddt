@@ -4,6 +4,25 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0d1b14;
+  --card: #ffffff;
+  --card-foreground: #0d1b14;
+  --primary: #16a34a;
+  --primary-foreground: #ffffff;
+  --primary-strong: #15803d;
+  --secondary: #f4f8f5;
+  --secondary-foreground: #0d1b14;
+  --muted: #f4f8f5;
+  --muted-foreground: #55655c;
+  --accent: #fcd34d;
+  --accent-foreground: #0d1b14;
+  --border: #e2ebe5;
+  --ring: #16a34a;
+}
+
 html,
 body {
   background-color: #F3F4F6;

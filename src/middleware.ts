@@ -24,6 +24,12 @@ export async function middleware(req: NextRequest) {
 
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   const isAuthPage = PUBLIC_AUTH_PAGES.some((p) => pathname.startsWith(p));
+  const isVendorOnboardingContinuation =
+    pathname === "/signup" &&
+    session?.role === "VENDOR" &&
+    ["business", "verification", "complete"].includes(
+      req.nextUrl.searchParams.get("step") ?? "",
+    );
 
   if (isProtected && !session) {
     const url = req.nextUrl.clone();
@@ -32,7 +38,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (isAuthPage && session) {
+  if (isAuthPage && session && !isVendorOnboardingContinuation) {
     const url = req.nextUrl.clone();
     url.pathname = roleHomePath(session.role);
     return NextResponse.redirect(url);
