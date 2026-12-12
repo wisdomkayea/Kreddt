@@ -2,6 +2,8 @@ import { withErrorHandling, ok } from "@/lib/api-response";
 import { requireSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 /** Lightweight directory lookup used when adding group members or assigning installments. */
 export const GET = withErrorHandling(async (req: Request) => {
   await requireSession();

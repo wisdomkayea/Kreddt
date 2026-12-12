@@ -9,7 +9,6 @@ import {
   Users,
   Store,
   LogOut,
-  Landmark,
   ShoppingBag,
   Layers,
   Wallet,
@@ -226,10 +225,15 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
       <header className="fixed inset-x-0 top-0 z-50 border-b border-line/80 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <Link href={roleHomePath(role)} className="flex items-center gap-2">
-            <Landmark className="h-5 w-5 text-forest-600" />
-            <span className="font-display text-lg font-semibold text-ink">
-              Kreddt
-            </span>
+            <Image src={KreddtIcon} alt="" width={36} height={36} />
+            <div className="flex flex-col items-center">
+              <span className="font-display text-sm font-semibold text-ink">
+                Kreddt
+              </span>
+              <Badge tone={role === "VENDOR" ? "active" : "neutral"}>
+                {ROLE_LABEL[role]}
+              </Badge>
+            </div>
           </Link>
 
           <button

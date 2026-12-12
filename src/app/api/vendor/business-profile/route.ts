@@ -6,6 +6,8 @@ import {
   saveVendorBusinessProfile,
 } from "@/services/vendorBusinessService";
 
+export const dynamic = "force-dynamic";
+
 export const GET = withErrorHandling(async () => {
   const session = await requireRole("VENDOR");
   return ok({ profile: await getVendorBusinessProfile(session.sub) });

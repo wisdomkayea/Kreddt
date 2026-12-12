@@ -3,6 +3,8 @@ import { requireSession } from "@/lib/session";
 import { getAdminDashboard } from "@/services/dashboardService";
 import { getVendorDashboard } from "@/services/vendorService";
 
+export const dynamic = "force-dynamic";
+
 export const GET = withErrorHandling(async () => {
   const session = await requireSession();
   if (session.role === "ADMIN") {
