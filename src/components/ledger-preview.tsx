@@ -20,10 +20,10 @@ const installments: Installment[] = [
   { number: 6, dueDate: "Jun 4", status: "scheduled" },
 ];
 
-const formatUSD = (amount: number) =>
-  amount.toLocaleString("en-US", {
+const formatNGN = (amount: number) =>
+  amount.toLocaleString("en-NG", {
     style: "currency",
-    currency: "USD",
+    currency: "NGN",
     maximumFractionDigits: 0,
   });
 
@@ -82,13 +82,13 @@ export function LedgerPreview() {
         <div className="px-2 py-2.5 sm:px-4 sm:py-3">
           <dt className="text-xs text-muted-foreground">Collected</dt>
           <dd className="mt-1 font-heading text-sm font-semibold tabular-nums text-foreground sm:text-base">
-            {formatUSD(paidAmount)}
+            {formatNGN(paidAmount)}
           </dd>
         </div>
         <div className="px-2 py-2.5 sm:px-4 sm:py-3">
           <dt className="text-xs text-muted-foreground">Remaining</dt>
           <dd className="mt-1 font-heading text-sm font-semibold tabular-nums text-foreground sm:text-base">
-            {formatUSD(remainingAmount)}
+            {formatNGN(remainingAmount)}
           </dd>
         </div>
         <div className="px-2 py-2.5 sm:px-4 sm:py-3">
@@ -148,12 +148,12 @@ export function LedgerPreview() {
                   Due {installment.dueDate}
                   <span className="sm:hidden">
                     {" "}
-                    · {formatUSD(INSTALLMENT_AMOUNT)}
+                    · {formatNGN(INSTALLMENT_AMOUNT)}
                   </span>
                 </span>
               </th>
               <td className="hidden py-3 text-right font-medium tabular-nums text-foreground sm:table-cell">
-                {formatUSD(INSTALLMENT_AMOUNT)}
+                {formatNGN(INSTALLMENT_AMOUNT)}
               </td>
               <td className="whitespace-nowrap py-3 text-right">
                 <StatusLabel status={installment.status} />
