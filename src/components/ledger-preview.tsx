@@ -8,8 +8,8 @@ type Installment = {
   status: InstallmentStatus;
 };
 
-const TOTAL_PRICE = 2400;
-const INSTALLMENT_AMOUNT = 400;
+const TOTAL_PRICE = 240000;
+const INSTALLMENT_AMOUNT = 40000;
 
 const installments: Installment[] = [
   { number: 1, dueDate: "Jan 4", status: "paid" },
