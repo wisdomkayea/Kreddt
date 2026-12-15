@@ -1,40 +1,28 @@
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, verifySession, SessionPayload } from "./auth";
+import type { SessionUser as SessionPayload } from "@/types";
 import { ApiError } from "./api-response";
 import { createClient as createSupabaseClient } from "./server";
-import type { Role } from "@/types";
+import { prisma } from "./prisma";
 
-/**
- * Reads and verifies the session cookie for the current request.
- * Returns null when there is no valid session (do not throw here so
- * callers can decide how to handle anonymous access).
- */
 export async function getSession(): Promise<SessionPayload | null> {
-  const token = cookies().get(SESSION_COOKIE)?.value;
-  if (token) {
-    const session = await verifySession(token);
-    if (session) return session;
+  const supabase = await createSupabaseClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error && (error.status === 0 || (error.status && error.status >= 500))) {
+    throw new ApiError("Could not verify your session. Please try again.", 503);
   }
+  if (!data.user) return null;
 
-  try {
-    const supabase = await createSupabaseClient();
-    const { data } = await supabase.auth.getUser();
-    const user = data.user;
+  const profile = await prisma.user.findUnique({
+    where: { supabaseUserId: data.user.id },
+    select: { id: true, email: true, name: true, role: true },
+  });
+  if (!profile) return null;
 
-    if (!user?.email) return null;
-
-    const role = normalizeRole(user.user_metadata?.role);
-    if (!role) return null;
-
-    return {
-      sub: user.id,
-      email: user.email,
-      role,
-      name: String(user.user_metadata?.name ?? user.user_metadata?.full_name ?? user.email)
-    };
-  } catch {
-    return null;
-  }
+  return {
+    sub: profile.id,
+    email: profile.email,
+    role: profile.role,
+    name: profile.name,
+  };
 }
 
 /** Requires a valid session; throws a 401 ApiError otherwise. */
@@ -51,12 +39,4 @@ export async function requireRole(...roles: SessionPayload["role"][]): Promise<S
     throw new ApiError(`This action requires role: ${roles.join(" or ")}`, 403);
   }
   return session;
-}
-
-function normalizeRole(value: unknown): Role | null {
-  if (value === "ADMIN" || value === "MEMBER" || value === "VENDOR" || value === "CUSTOMER") {
-    return value;
-  }
-
-  return null;
 }

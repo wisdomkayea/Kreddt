@@ -1,21 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Sidebar, getPageTitle } from "./Sidebar";
 import { TopNav } from "./TopNav";
 import { apiFetch } from "@/lib/api-client";
-import { cacheSession, getCachedSession } from "@/lib/session-cache";
 import type { SessionUser } from "@/types";
 import type { Role } from "@/types";
-
-function inferRoleFromPathname(pathname: string): Role {
-  if (pathname.startsWith("/dashboards/group-admin")) return "ADMIN";
-  if (pathname.startsWith("/dashboards/group-member")) return "MEMBER";
-  if (pathname.startsWith("/dashboards/vendor-hub")) return "VENDOR";
-  if (pathname.startsWith("/dashboards/vendor-customer")) return "CUSTOMER";
-  return "MEMBER";
-}
+import { roleHomePath } from "@/lib/role-routes";
 
 export function DashboardShell({
   children,
@@ -24,63 +16,62 @@ export function DashboardShell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const initialCachedSession = useMemo(() => getCachedSession(), []);
-  const [session, setSession] = useState<SessionUser | null>(
-    initialCachedSession ?? null,
-  );
-  const [isCheckingSession, setIsCheckingSession] = useState(
-    initialCachedSession === undefined,
-  );
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   useEffect(() => {
-    if (initialCachedSession !== undefined) {
-      setIsCheckingSession(false);
-      return;
-    }
-
+    let active = true;
+    setIsCheckingSession(true);
     apiFetch<{ session: SessionUser | null }>("/api/auth/me")
       .then((data) => {
+        if (!active) return;
         if (!data.session) {
-          cacheSession(null);
           router.replace("/login");
+        } else if (
+          roleForPathname(pathname) &&
+          roleForPathname(pathname) !== data.session.role
+        ) {
+          router.replace(roleHomePath(data.session.role));
         } else {
-          cacheSession(data.session);
           setSession(data.session);
         }
       })
       .catch(() => {
-        cacheSession(null);
+        if (!active) return;
         setSession(null);
         router.replace("/login");
       })
-      .finally(() => setIsCheckingSession(false));
-  }, [initialCachedSession, router]);
+      .finally(() => {
+        if (active) setIsCheckingSession(false);
+      });
 
-  if (!session && !isCheckingSession) return null;
+    return () => {
+      active = false;
+    };
+  }, [pathname, router]);
 
-  const shellSession: SessionUser = session ?? {
-    sub: "",
-    email: "",
-    role: inferRoleFromPathname(pathname),
-    name: "User",
-  };
+  if (!session) return null;
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar role={shellSession.role} name={shellSession.name} />
+      <Sidebar role={session.role} name={session.name} />
       <div className="flex-1 md:ml-64">
         <TopNav
-          title={getPageTitle(shellSession.role, pathname)}
-          name={shellSession.name}
+          title={getPageTitle(session.role, pathname)}
+          name={session.name}
         />
         <main className="mx-auto max-w-6xl flex-1 px-4 pb-8 pt-24 sm:px-6 md:px-10 md:py-8">
-          {session
-            ? typeof children === "function"
-              ? children(session)
-              : children
-            : null}
+          {typeof children === "function" ? children(session) : children}
         </main>
       </div>
     </div>
   );
+}
+
+function roleForPathname(pathname: string): Role | null {
+  if (pathname.startsWith("/dashboards/group-admin")) return "ADMIN";
+  if (pathname.startsWith("/dashboards/group-member")) return "MEMBER";
+  if (pathname.startsWith("/dashboards/vendor-hub")) return "VENDOR";
+  if (pathname.startsWith("/dashboards/vendor-customer")) return "CUSTOMER";
+  return null;
 }

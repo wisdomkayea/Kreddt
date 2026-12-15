@@ -61,3 +61,16 @@ export function withErrorHandling(
     }
   };
 }
+
+export function withAuthErrorHandling(
+  handler: (req: Request, ctx: any) => Promise<NextResponse>,
+) {
+  const handle = withErrorHandling(handler);
+  return async (req: Request, ctx: any) => {
+    const response = await handle(req, ctx);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    response.headers.set("Expires", "0");
+    response.headers.set("Pragma", "no-cache");
+    return response;
+  };
+}

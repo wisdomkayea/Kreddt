@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/lib/api-response";
-import { hashPassword } from "@/lib/auth";
 import { randomUUID } from "crypto";
 import {
   CreateProductInput,
@@ -346,12 +345,10 @@ export async function createInstallmentPlan(
     } else {
       const derivedName =
         input.customerName?.trim() || email.split("@")[0] || "New Customer";
-      const passwordHash = await hashPassword(randomUUID());
       const customer = await prisma.user.create({
         data: {
           name: derivedName,
           email,
-          passwordHash,
           role: "CUSTOMER",
         },
       });
@@ -1177,7 +1174,6 @@ export async function createVendorCustomer(
         name,
         email,
         role: "CUSTOMER",
-        passwordHash: await hashPassword(randomUUID()),
       },
     }));
 

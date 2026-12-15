@@ -25,7 +25,6 @@ import {
 } from "@/components/auth/AuthFrame";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
-import { createClient } from "@/lib/client";
 import { roleHomePath } from "@/lib/role-routes";
 import type { Role } from "@/types";
 
@@ -78,7 +77,7 @@ export default function SignupPage() {
     email: "",
     password: "",
     confirmPassword: "",
-    role: "VENDOR" as "VENDOR" | "CUSTOMER",
+    role: "" as "" | "VENDOR" | "CUSTOMER",
   });
   const [business, setBusiness] = useState(EMPTY_BUSINESS_PROFILE);
   const [registrationNumber, setRegistrationNumber] = useState("");
@@ -89,7 +88,8 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
-  const { success, presentError } = useNotifier();
+  const [accountCreated, setAccountCreated] = useState(false);
+  const { success, error: notifyError, presentError } = useNotifier();
 
   useEffect(() => {
     const requestedStep = new URLSearchParams(window.location.search).get(
@@ -165,10 +165,17 @@ export default function SignupPage() {
       setFormError("Passwords do not match.");
       return;
     }
+    if (!form.role) {
+      setFormError("Choose whether you are a Kreddt Vendor or Kreddt Customer.");
+      return;
+    }
 
     setLoading(true);
     try {
-      const result = await apiFetch<{ user: { role: Role } }>(
+      const result = await apiFetch<{
+        user: { role: Role };
+        requiresEmailVerification: boolean;
+      }>(
         "/api/auth/signup",
         {
           method: "POST",
@@ -182,20 +189,19 @@ export default function SignupPage() {
         },
       );
 
-      try {
-        const supabase = createClient();
-        await supabase.auth.signUp({
-          email: form.email.trim(),
-          password: form.password,
-          options: {
-            data: {
-              name: form.name.trim(),
-              role: form.role,
-            },
-          },
-        });
-      } catch {
-        // The Kreddt account is created by the API even if optional Supabase auth is unavailable.
+      if (result.requiresEmailVerification) {
+        setAccountCreated(true);
+        success("Account created. Check your email to verify your address.");
+        return;
+      }
+
+      const { session } = await apiFetch<{ session: { role: Role } | null }>(
+        "/api/auth/me",
+      );
+      if (!session) {
+        throw new Error(
+          "Your account was created, but its profile could not be loaded. Please contact support.",
+        );
       }
 
       success("Account created successfully.");
@@ -203,13 +209,15 @@ export default function SignupPage() {
         moveToStep("business");
         return;
       }
-      router.push(roleHomePath(result.user.role));
+      router.push(roleHomePath(session.role));
       router.refresh();
     } catch (error) {
-      setFormError(
-        error instanceof Error ? error.message : "Could not create your account",
-      );
-      presentError(error, "Could not create your account");
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not create your account. Please try again.";
+      setFormError(message);
+      notifyError(message);
     } finally {
       setLoading(false);
     }
@@ -438,8 +446,8 @@ export default function SignupPage() {
               </legend>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { value: "VENDOR", label: "Vendor" },
-                  { value: "CUSTOMER", label: "Customer" },
+                  { value: "VENDOR", label: "Kreddt Vendor" },
+                  { value: "CUSTOMER", label: "Kreddt Customer" },
                 ].map((option) => (
                   <label
                     key={option.value}
@@ -454,6 +462,7 @@ export default function SignupPage() {
                       name="role"
                       value={option.value}
                       checked={form.role === option.value}
+                      required
                       onChange={() =>
                         setForm({
                           ...form,
@@ -475,7 +484,7 @@ export default function SignupPage() {
             )}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !form.role}
               className={authPrimaryButtonClassName}
             >
               {loading ? "Creating account..." : "Next"}
@@ -805,12 +814,42 @@ export default function SignupPage() {
     );
   }
 
+  function renderEmailVerificationStep() {
+    return (
+      <div className="w-full max-w-[348px] text-center">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary-strong">
+          <CheckCircle2 className="size-6" aria-hidden="true" />
+        </span>
+        <h1 className="mt-5 font-heading text-2xl font-semibold tracking-tight">
+          Verify your email
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-auth-muted">
+          We sent a verification link to{" "}
+          <span className="font-medium text-auth-ink">{form.email}</span>.
+          Confirm your email to finish creating your account and continue to
+          your Kreddt {form.role === "VENDOR" ? "Vendor" : "Customer"} workspace.
+        </p>
+        <Link
+          href="/login"
+          className={`${authPrimaryButtonClassName} mt-8`}
+        >
+          Return to Sign In
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <AuthFrame badge={form.role === "VENDOR" ? "Vendor" : undefined}>
-      {step === "account" && renderAccountStep()}
-      {step === "business" && renderBusinessStep()}
-      {step === "verification" && renderVerificationStep()}
-      {step === "complete" && renderCompleteStep()}
+      {accountCreated
+        ? renderEmailVerificationStep()
+        : step === "account"
+          ? renderAccountStep()
+          : step === "business"
+            ? renderBusinessStep()
+            : step === "verification"
+              ? renderVerificationStep()
+              : renderCompleteStep()}
     </AuthFrame>
   );
 }

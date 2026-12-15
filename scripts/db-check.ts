@@ -26,6 +26,17 @@ async function columnExists(tableName: string, columnName: string) {
   return Number(rows[0]?.count ?? 0) > 0;
 }
 
+async function columnIsAbsent(tableName: string, columnName: string) {
+  const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    SELECT COUNT(*)::bigint AS "count"
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = ${tableName}
+      AND column_name = ${columnName}
+  `;
+  return Number(rows[0]?.count ?? 0) === 0;
+}
+
 async function indexExists(indexName: string) {
   const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
     SELECT COUNT(*)::bigint AS "count"
@@ -43,15 +54,6 @@ async function constraintExists(constraintName: string) {
     WHERE conname = ${constraintName}
   `;
   return Number(rows[0]?.count ?? 0) > 0;
-}
-
-async function roleCount(role: "VENDOR" | "CUSTOMER") {
-  const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
-    SELECT COUNT(*)::bigint AS "count"
-    FROM "User"
-    WHERE "role" = CAST(${role} AS "Role")
-  `;
-  return Number(rows[0]?.count ?? 0);
 }
 
 async function migrationApplied(migrationName: string) {
@@ -76,7 +78,6 @@ async function main() {
     "CustomerWallet",
     "CustomerWalletTransaction",
     "VendorBusinessProfile",
-    "PasswordResetToken",
     "ProductPackage",
     "ProductPackageItem",
     "VendorPolicyTemplate",
@@ -107,7 +108,17 @@ async function main() {
     });
   }
 
+  checks.push({
+    name: "column:User.supabaseUserId",
+    passed: await columnExists("User", "supabaseUserId"),
+  });
+  checks.push({
+    name: "column:User.passwordHash_removed",
+    passed: await columnIsAbsent("User", "passwordHash"),
+  });
+
   const requiredIndexes = [
+    "User_supabaseUserId_key",
     "Installment_policyTemplateId_idx",
     "VendorPolicyTemplate_vendorId_idx",
     "VendorPolicyTemplate_vendorId_name_key",
@@ -155,18 +166,13 @@ async function main() {
     name: "migration:0016_auth_onboarding",
     passed: await migrationApplied("0016_auth_onboarding"),
   });
-
-  const vendors = await roleCount("VENDOR");
-  const customers = await roleCount("CUSTOMER");
   checks.push({
-    name: "seed:vendor_user_exists",
-    passed: vendors > 0,
-    details: `count=${vendors}`,
+    name: "migration:0017_supabase_auth",
+    passed: await migrationApplied("0017_supabase_auth"),
   });
   checks.push({
-    name: "seed:customer_user_exists",
-    passed: customers > 0,
-    details: `count=${customers}`,
+    name: "migration:0018_remove_legacy_password_reset",
+    passed: await migrationApplied("0018_remove_legacy_password_reset"),
   });
 
   let failed = 0;

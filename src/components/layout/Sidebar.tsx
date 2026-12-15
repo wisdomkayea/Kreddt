@@ -18,12 +18,11 @@ import {
   X,
 } from "lucide-react";
 
-import { apiFetch } from "@/lib/api-client";
 import { roleHomePath } from "@/lib/role-routes";
-import { clearCachedSession } from "@/lib/session-cache";
 import { Badge } from "@/components/ui/Badge";
 import type { Role } from "@/types";
 import { createClient } from "@/lib/client";
+import { useNotifier } from "@/components/ui/ToastNotification";
 import KreddtIcon from "../../../assets/icons/Kreddt-icon.svg";
 import Image from "next/image";
 
@@ -130,6 +129,7 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const items = NAV[role] ?? NAV.MEMBER;
+  const { presentError } = useNotifier();
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -144,15 +144,14 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
   }, [pathname]);
 
   async function handleLogout() {
-    await apiFetch("/api/auth/logout", { method: "POST" });
     try {
-      await createClient().auth.signOut();
-    } catch {
-      // Ignore Supabase sign-out failures; the local session cookie has already been cleared.
+      const { error } = await createClient().auth.signOut({ scope: "local" });
+      if (error) throw error;
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      presentError(error, "Could not log you out. Please try again.");
     }
-    clearCachedSession();
-    router.push("/login");
-    router.refresh();
   }
 
   const initial = name?.trim()?.charAt(0)?.toUpperCase() || "U";

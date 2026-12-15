@@ -1,58 +1,94 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
-import { AuthAccountPrompt, AuthCard, AuthField, AuthFrame, authInputClassName, authPrimaryButtonClassName } from "@/components/auth/AuthFrame";
+import {
+  AuthAccountPrompt,
+  AuthCard,
+  AuthField,
+  AuthFrame,
+  authInputClassName,
+  authPrimaryButtonClassName,
+} from "@/components/auth/AuthFrame";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
+import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { createClient } from "@/lib/client";
 import { roleHomePath } from "@/lib/role-routes";
-import type { Role } from "@/types";
+import type { SessionUser } from "@/types";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ identifier: "", password: "" });
+  const [form, setForm] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState("");
-  const { success, presentError } = useNotifier();
+  const { success, error: notifyError } = useNotifier();
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const failure = url.searchParams.get("error");
+    const message =
+      failure === "confirmation"
+        ? "That verification link is invalid or expired. Request a new email."
+        : failure === "profile"
+          ? "Your verified account profile could not be found. Please contact support."
+          : "";
+
+    if (message) {
+      setFormError(message);
+      notifyError(message);
+      url.searchParams.delete("error");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+    }
+  }, [notifyError]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setFormError("");
-    try {
-      const result = await apiFetch<{ user: { role: Role } }>(
-        "/api/auth/login",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            email: form.identifier.trim(),
-            password: form.password,
-          }),
-        },
-      );
 
-      try {
-        const supabase = createClient();
-        await supabase.auth.signInWithPassword({
-          email: form.identifier.trim(),
-          password: form.password,
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+      });
+
+      if (error) {
+        const message = getAuthErrorMessage(error, "sign-in");
+        setFormError(message);
+        notifyError(message);
+        return;
+      }
+
+      const { session } = await apiFetch<{ session: SessionUser | null }>(
+        "/api/auth/me",
+      );
+      if (!session) {
+        const { error: signOutError } = await supabase.auth.signOut({
+          scope: "local",
         });
-      } catch {
-        // The Kreddt session remains valid when optional Supabase auth is unavailable.
+        if (signOutError) {
+          throw new Error(
+            "Your account profile could not be found and the session could not be cleared. Please contact support.",
+          );
+        }
+        throw new Error(
+          "Your account profile could not be found. Please contact support.",
+        );
       }
 
       success("Login successful. Welcome back.");
-      router.push(roleHomePath(result.user.role));
+      router.replace(roleHomePath(session.role));
       router.refresh();
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Could not log you in";
+        error instanceof Error ? error.message : "Could not log you in.";
       setFormError(message);
-      presentError(error, "Could not log you in");
+      notifyError(message);
     } finally {
       setLoading(false);
     }
@@ -67,22 +103,22 @@ export default function LoginPage() {
         <AuthCard>
           <form onSubmit={handleSubmit} className="space-y-4">
             <AuthField
-              id="identifier"
-              label="Phone Number / Email Address"
+              id="email"
+              label="Email Address"
               error={formError || undefined}
             >
               <input
-                id="identifier"
-                name="identifier"
-                type="text"
-                autoComplete="username"
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
                 required
-                value={form.identifier}
+                value={form.email}
                 aria-invalid={Boolean(formError)}
-                aria-describedby={formError ? "identifier-error" : undefined}
+                aria-describedby={formError ? "email-error" : undefined}
                 className={authInputClassName}
                 onChange={(event) => {
-                  setForm({ ...form, identifier: event.target.value });
+                  setForm({ ...form, email: event.target.value });
                   setFormError("");
                 }}
               />
@@ -130,7 +166,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading || !form.identifier.trim() || !form.password}
+              disabled={loading || !form.email.trim() || !form.password}
               className={authPrimaryButtonClassName}
             >
               {loading ? "Signing in..." : "Sign In"}

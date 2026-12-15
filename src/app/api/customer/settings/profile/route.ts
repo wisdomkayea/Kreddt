@@ -1,5 +1,4 @@
 import { withErrorHandling, ApiError, ok } from "@/lib/api-response";
-import { SESSION_COOKIE, signSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
 import { customerProfileSchema } from "@/lib/validation/customerSettings";
@@ -48,20 +47,5 @@ export const PATCH = withErrorHandling(async (req: Request) => {
   if (updated !== 1) throw new ApiError("Customer account not found", 404);
 
   const profile = await getCustomerProfile(session.sub);
-  const updatedSession = {
-    sub: profile.id,
-    email: profile.email,
-    role: session.role,
-    name: profile.name,
-  };
-  const token = await signSession(updatedSession);
-  const response = ok({ profile, session: updatedSession });
-  response.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
-  return response;
+  return ok({ profile });
 });

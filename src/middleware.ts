@@ -1,68 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth";
-import { roleHomePath } from "@/lib/role-routes";
-
-const PROTECTED_PREFIXES = [
-  "/dashboards/group-admin",
-  "/dashboards/group-member",
-  "/dashboards/vendor-hub",
-  "/dashboards/vendor-customer"
-];
-const PUBLIC_AUTH_PAGES = ["/login", "/signup"];
-
-const ROLE_PREFIXES: { prefix: string; role: "ADMIN" | "MEMBER" | "VENDOR" | "CUSTOMER" }[] = [
-  { prefix: "/dashboards/group-admin", role: "ADMIN" },
-  { prefix: "/dashboards/group-member", role: "MEMBER" },
-  { prefix: "/dashboards/vendor-hub", role: "VENDOR" },
-  { prefix: "/dashboards/vendor-customer", role: "CUSTOMER" }
-];
+import { createServerClient } from "@supabase/ssr";
+import { supabaseCookieOptions } from "@/lib/supabase/cookie-options";
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  const token = req.cookies.get(SESSION_COOKIE)?.value;
-  const session = token ? await verifySession(token) : null;
-
-  const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
-  const isAuthPage = PUBLIC_AUTH_PAGES.some((p) => pathname.startsWith(p));
-  const isVendorOnboardingContinuation =
-    pathname === "/signup" &&
-    session?.role === "VENDOR" &&
-    ["business", "verification", "complete"].includes(
-      req.nextUrl.searchParams.get("step") ?? "",
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
     );
-
-  if (isProtected && !session) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
   }
 
-  if (isAuthPage && session && !isVendorOnboardingContinuation) {
-    const url = req.nextUrl.clone();
-    url.pathname = roleHomePath(session.role);
-    return NextResponse.redirect(url);
+  let response = NextResponse.next({ request: req });
+  const supabase = createServerClient(url, key, {
+    cookieOptions: supabaseCookieOptions,
+    cookies: {
+      getAll() {
+        return req.cookies.getAll();
+      },
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) =>
+          req.cookies.set(name, value),
+        );
+        response = NextResponse.next({ request: req });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options),
+        );
+        Object.entries(headers ?? {}).forEach(([name, value]) =>
+          response.headers.set(name, value),
+        );
+      },
+    },
+  });
+
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  const isDashboard = req.nextUrl.pathname.startsWith("/dashboards/");
+
+  if (isDashboard && !claims?.sub) {
+    const loginUrl = req.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set(
+      "next",
+      `${req.nextUrl.pathname}${req.nextUrl.search}`,
+    );
+    const redirect = NextResponse.redirect(loginUrl);
+    response.cookies.getAll().forEach((cookie) =>
+      redirect.cookies.set(cookie),
+    );
+    ["cache-control", "expires", "pragma"].forEach((header) => {
+      const value = response.headers.get(header);
+      if (value) redirect.headers.set(header, value);
+    });
+    return redirect;
   }
 
-  if (session) {
-    const roleMatch = ROLE_PREFIXES.find((entry) => pathname.startsWith(entry.prefix));
-    if (roleMatch && roleMatch.role !== session.role) {
-      const url = req.nextUrl.clone();
-      url.pathname = roleHomePath(session.role);
-      return NextResponse.redirect(url);
-    }
-  }
-
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {
-  matcher: [
-    "/dashboards/group-admin/:path*",
-    "/dashboards/group-member/:path*",
-    "/dashboards/vendor-hub/:path*",
-    "/dashboards/vendor-customer/:path*",
-    "/login",
-    "/signup"
-  ]
+  matcher: ["/dashboards/:path*", "/api/:path*"],
 };

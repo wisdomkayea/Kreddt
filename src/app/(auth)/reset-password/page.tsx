@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
 import {
@@ -14,7 +14,6 @@ import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
 
 export default function ResetPasswordPage() {
-  const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -24,27 +23,18 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const { success, presentError } = useNotifier();
 
-  useEffect(() => {
-    setToken(new URLSearchParams(window.location.search).get("token") ?? "");
-  }, []);
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
-    if (!token) {
-      setError("This reset link is invalid or has expired.");
-      return;
-    }
-
     setLoading(true);
     setError("");
     try {
       await apiFetch("/api/auth/password/reset", {
         method: "POST",
-        body: JSON.stringify({ token, password }),
+        body: JSON.stringify({ password }),
       });
       setCompleted(true);
       success("Your password has been reset.");

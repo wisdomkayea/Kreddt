@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 import { NotificationProvider } from "@/components/ui/ToastNotification";
+import { AuthStateListener } from "@/components/auth/AuthStateListener";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -20,7 +21,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${manrope.variable}`}>
       <body className="min-h-screen bg-[#F3F4F6] font-body antialiased">
-        <NotificationProvider>{children}</NotificationProvider>
+        <NotificationProvider>
+          <AuthStateListener />
+          {children}
+        </NotificationProvider>
       </body>
     </html>
   );

@@ -8,7 +8,7 @@ groups and vendor installment ("pay small small") plans, built from the Kreddt P
 - **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS
 - **Backend:** Next.js API routes, service-layer architecture
 - **Database:** PostgreSQL via Prisma ORM
-- **Auth:** Custom JWT session cookie (httpOnly), bcrypt password hashing, RBAC middleware
+- **Auth:** Supabase email/password auth, cookie-based SSR sessions, email verification, and role-aware route protection
 
 ## Frontend design rule
 
@@ -31,10 +31,10 @@ src/
                        # payout, vendor, dashboard, audit) — API routes stay thin and
                        # only orchestrate service calls + validation
   components/          # ui/ (primitives), layout/ (shell), groups/ (RotationWheel), vendor/
-  middleware.ts        # Route protection (redirects unauthenticated users)
+  middleware.ts        # Supabase session refresh and dashboard route protection
 prisma/
   schema.prisma        # Full data model from the PRD
-  seed.ts              # Demo data (admin, members, vendor, customer)
+  seed.ts              # No demo users or passwords are seeded
 ```
 
 ## Getting started
@@ -48,19 +48,23 @@ prisma/
 2. **Configure environment**
 
    ```bash
-   cp .env.example .env
-   # then edit DATABASE_URL to point at your Postgres instance
-   # (Supabase / Neon / Railway / local Postgres all work)
+   cp .env.example .env.local
+   # Set DATABASE_URL/DIRECT_URL, Supabase URL/publishable key, and site URL.
    ```
    Set `DEMO_WALLET_ENABLED="true"` only when using an isolated demo database.
    Demo top-ups simulate funds; they do not process or verify real bank transfers.
-   For password reset email, set `APP_BASE_URL` to the canonical app URL, plus a
-   verified Resend `EMAIL_FROM` address and `RESEND_API_KEY`. Reset links expire
-   after 30 minutes. CAC verification files are limited to 4 MB and stored in
-   private database rows; only the owning vendor can retrieve their document.
+   In Supabase Auth, enable email confirmations, set the Site URL, and allow
+   redirects to `http://localhost:3000/auth/callback` and your production
+   `/auth/callback` URL. Set `NEXT_PUBLIC_SITE_URL` to the canonical app origin.
+   Use the Supabase confirmation email template's `{{ .ConfirmationURL }}` link
+   and configure Supabase Auth email delivery for confirmation and password
+   recovery messages. `NEXT_PUBLIC_SUPABASE_URL` and
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are the only Supabase client settings
+   needed by the app; never put a service-role key in the browser.
+   CAC verification files are limited to 4 MB and stored in private database
+   rows; only the owning vendor can retrieve their document.
 
-   Apply the pending migrations before testing the new vendor onboarding or
-   password reset endpoints:
+   Apply the pending migrations before testing signup or vendor onboarding:
 
    ```bash
    npx prisma migrate deploy
@@ -70,7 +74,7 @@ prisma/
 
    ```bash
    npx prisma migrate dev --name init
-   npm run seed   # optional demo data, password123 for every seeded account
+   npm run seed   # confirms that no demo accounts are seeded
    ```
 
 4. **Run the app**
@@ -89,11 +93,10 @@ npm run db:check
 
 This verifies:
 
-- Required tables (`User`, `Product`, `Installment`, `Payment`, `WalletWithdrawal`, `CustomerWallet`, `CustomerWalletTransaction`, `VendorBusinessProfile`, `PasswordResetToken`, `ProductPackage`, `ProductPackageItem`, `VendorPolicyTemplate`, `AuditLog`)
+- Required tables (`User`, `Product`, `Installment`, `Payment`, `WalletWithdrawal`, `CustomerWallet`, `CustomerWalletTransaction`, `VendorBusinessProfile`, `ProductPackage`, `ProductPackageItem`, `VendorPolicyTemplate`, `AuditLog`)
 - Required Installment policy columns
 - Required indexes/foreign keys
-- Required migrations (`0006_policy_templates`, `0007_policy_schema_repair`, `0015_customer_wallet`, `0016_auth_onboarding`)
-- Basic role data presence (`VENDOR`, `CUSTOMER`)
+- Required migrations (`0006_policy_templates`, `0007_policy_schema_repair`, `0015_customer_wallet`, `0016_auth_onboarding`, `0017_supabase_auth`, `0018_remove_legacy_password_reset`)
 
 If connectivity fails:
 
@@ -101,14 +104,15 @@ If connectivity fails:
 - Set `DIRECT_URL` to session mode URL (usually `:5432`, with `sslmode=require`).
 - Keep `PRISMA_USE_DIRECT_URL="false"` unless you explicitly need direct connection mode.
 
-## Demo accounts (after `npm run seed`)
+## Authentication
 
-| Role     | Email               | Password    |
-| -------- | ------------------- | ----------- |
-| Admin    | admin@kreddt.dev    | password123 |
-| Member   | amaka@kreddt.dev    | password123 |
-| Vendor   | vendor@kreddt.dev   | password123 |
-| Customer | customer@kreddt.dev | password123 |
+Users register as a Kreddt Vendor or Kreddt Customer with an email address and
+password. New accounts must verify their email before accessing a dashboard.
+The verification callback links the Supabase user ID to the app profile; the
+profile's database role is used for authorization, not editable auth metadata.
+Sign-in, password recovery, and password changes use Supabase Auth.
+
+No sample account credentials are shipped or generated by `npm run seed`.
 
 ## Business rules enforced in the service layer
 

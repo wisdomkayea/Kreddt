@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Check, LoaderCircle, Mail, Phone } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
-import { cacheSession } from "@/lib/session-cache";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 
@@ -19,10 +18,7 @@ type CustomerProfile = {
 };
 
 type ProfileResponse = { profile: CustomerProfile };
-type UpdateResponse = {
-  profile: CustomerProfile;
-  session: { sub: string; email: string; role: "CUSTOMER"; name: string };
-};
+type UpdateResponse = { profile: CustomerProfile };
 
 function splitName(name: string) {
   const [firstName = "", ...rest] = name.trim().split(/\s+/);
@@ -125,7 +121,6 @@ export default function PersonalInformationPage() {
         phone: result.profile.phone ?? "",
         avatarUrl: result.profile.avatarUrl,
       });
-      cacheSession(result.session);
       setEditing(false);
       setSuccess("Your personal information has been saved.");
     } catch (cause) {
