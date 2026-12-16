@@ -29,7 +29,7 @@ interface InstallmentRow {
   status: "ACTIVE" | "COMPLETED" | "DEFAULTED";
   createdAt: string;
   product: { name: string };
-  customer: { id: string; name: string; email: string };
+  customer: { id: string; name: string; email: string; phone?: string | null };
   payments: Array<{
     id: string;
     amount: string;
@@ -51,6 +51,7 @@ interface CustomerDirectoryUser {
   name: string;
   email: string;
   role: "CUSTOMER";
+  phone?: string | null;
 }
 
 interface StatsItem {

@@ -12,6 +12,7 @@ export const GET = withErrorHandling(async (_req: Request, ctx: { params: { id: 
     where: { id: packageId, vendorId: session.sub },
     include: {
       items: {
+        where: { product: { vendorId: session.sub } },
         include: {
           product: {
             select: { id: true, name: true, price: true, imageUrl: true, createdAt: true },
@@ -26,8 +27,8 @@ export const GET = withErrorHandling(async (_req: Request, ctx: { params: { id: 
   }
 
   const packageProduct = pkg.packageProductId
-    ? await prisma.product.findUnique({
-        where: { id: pkg.packageProductId },
+    ? await prisma.product.findFirst({
+        where: { id: pkg.packageProductId, vendorId: session.sub },
         select: {
           id: true,
           name: true,

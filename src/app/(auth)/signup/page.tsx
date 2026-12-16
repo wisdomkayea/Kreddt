@@ -36,10 +36,14 @@ type BusinessEntityType =
   | "OTHER";
 
 type BusinessProfile = {
+  businessName: string;
   registeredName: string;
   entityType: BusinessEntityType;
   description: string;
   phoneLine: string;
+  tinNumber: string | null;
+  social: string | null;
+  website: string | null;
   registrationNumber?: string | null;
   documentFileName?: string | null;
   verificationStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "SKIPPED";
@@ -47,10 +51,14 @@ type BusinessProfile = {
 };
 
 const EMPTY_BUSINESS_PROFILE = {
+  businessName: "",
   registeredName: "",
   entityType: "" as BusinessEntityType | "",
   description: "",
   phoneLine: "",
+  tinNumber: "",
+  social: "",
+  website: "",
 };
 
 const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
@@ -87,7 +95,8 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState("");
-  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationStatus, setVerificationStatus] =
+    useState<BusinessProfile["verificationStatus"]>("DRAFT");
   const [accountCreated, setAccountCreated] = useState(false);
   const { success, error: notifyError, presentError } = useNotifier();
 
@@ -113,16 +122,17 @@ export default function SignupPage() {
           return;
         }
         setBusiness({
+          businessName: profile.businessName,
           registeredName: profile.registeredName,
           entityType: profile.entityType,
           description: profile.description,
           phoneLine: profile.phoneLine,
+          tinNumber: profile.tinNumber ?? "",
+          social: profile.social ?? "",
+          website: profile.website ?? "",
         });
         setRegistrationNumber(profile.registrationNumber ?? "");
-        setVerificationPending(profile.verificationStatus === "PENDING");
-        if (requestedStep === "complete") {
-          setVerificationPending(profile.verificationStatus === "PENDING");
-        }
+        setVerificationStatus(profile.verificationStatus);
       })
       .catch((error: unknown) => {
         if (
@@ -230,7 +240,7 @@ export default function SignupPage() {
     try {
       await apiFetch("/api/vendor/business-profile", {
         method: "PUT",
-        body: JSON.stringify(business),
+        body: JSON.stringify({ ...business, registrationNumber }),
       });
       moveToStep("verification");
     } catch (error) {
@@ -258,7 +268,7 @@ export default function SignupPage() {
     }
     if (file.size > MAX_DOCUMENT_BYTES) {
       setDocument(null);
-      setFileError("The document must be 5 MB or smaller.");
+      setFileError("The document must be 4 MB or smaller.");
       return;
     }
     setDocument(file);
@@ -284,7 +294,7 @@ export default function SignupPage() {
         method: "POST",
         body: formData,
       });
-      setVerificationPending(true);
+      setVerificationStatus("PENDING");
       moveToStep("complete");
     } catch (error) {
       setFileError(
@@ -306,7 +316,7 @@ export default function SignupPage() {
         method: "POST",
         body: JSON.stringify({}),
       });
-      setVerificationPending(false);
+      setVerificationStatus("SKIPPED");
       moveToStep("complete");
     } catch (error) {
       setFormError(
@@ -518,7 +528,25 @@ export default function SignupPage() {
         </div>
         <AuthCard>
           <form onSubmit={handleSaveBusiness} className="space-y-5">
-            <AuthField id="registeredName" label="Registered or trading name">
+            <AuthField id="businessName" label="Business / Trading Name">
+              <input
+                id="businessName"
+                required
+                maxLength={160}
+                value={business.businessName}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setBusiness({
+                    ...business,
+                    businessName: event.target.value,
+                  })
+                }
+              />
+            </AuthField>
+            <AuthField
+              id="registeredName"
+              label="Registered Entity / Legal Name"
+            >
               <input
                 id="registeredName"
                 required
@@ -585,6 +613,17 @@ export default function SignupPage() {
                 className={authInputClassName}
                 onChange={(event) =>
                   setBusiness({ ...business, phoneLine: event.target.value })
+                }
+              />
+            </AuthField>
+            <AuthField id="tinNumber" label="TIN Number (optional)">
+              <input
+                id="tinNumber"
+                maxLength={40}
+                value={business.tinNumber}
+                className={authInputClassName}
+                onChange={(event) =>
+                  setBusiness({ ...business, tinNumber: event.target.value })
                 }
               />
             </AuthField>
@@ -771,9 +810,14 @@ export default function SignupPage() {
             </li>
           ))}
           <li className="flex items-center gap-2.5">
-            {verificationPending ? (
+            {verificationStatus === "PENDING" ? (
               <RefreshCw
                 className="size-4 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
+            ) : verificationStatus === "APPROVED" ? (
+              <CheckCircle2
+                className="size-4 shrink-0 text-primary-strong"
                 aria-hidden="true"
               />
             ) : (
@@ -784,15 +828,23 @@ export default function SignupPage() {
             )}
             <span>
               Business verification{" "}
-              {verificationPending ? "pending review" : "not submitted"}
+              {verificationStatus === "PENDING"
+                ? "pending review"
+                : verificationStatus === "APPROVED"
+                  ? "approved"
+                  : verificationStatus === "REJECTED"
+                    ? "requires an update"
+                    : "not submitted"}
             </span>
           </li>
         </ul>
 
         <div className="mx-auto mt-6 flex max-w-[348px] items-center gap-2 bg-amber-100 px-4 py-3 text-left text-xs text-auth-muted">
           <LockKeyhole className="size-4 shrink-0 text-primary-strong" />
-          {verificationPending
-            ? "Account verification pending"
+          {verificationStatus === "PENDING" || verificationStatus === "APPROVED"
+            ? verificationStatus === "APPROVED"
+              ? "Your business verification is approved."
+              : "Account verification pending."
             : "You can complete business verification later from your account settings."}
         </div>
 

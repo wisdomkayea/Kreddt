@@ -30,7 +30,7 @@ interface InstallmentRow {
   status: "ACTIVE" | "COMPLETED" | "DEFAULTED";
   createdAt: string;
   product: { name: string };
-  customer: { id: string; name: string; email: string };
+  customer: { id: string; name: string; email: string; phone?: string | null };
   payments: Array<{ amount: string; paidAt: string }>;
   repaymentPreview?: {
     repaymentFrequency: "DAILY" | "WEEKLY" | "MONTHLY";
@@ -43,6 +43,7 @@ interface CustomerDirectoryUser {
   name: string;
   email: string;
   role: "CUSTOMER";
+  phone?: string | null;
 }
 
 interface CustomerRow {
@@ -112,7 +113,7 @@ function toCustomerRows(installments: InstallmentRow[]) {
       id: latest.customer.id,
       name: latest.customer.name,
       email: latest.customer.email,
-      phone: null,
+      phone: latest.customer.phone ?? null,
       productPrimary: products[0] ?? "Not Assigned",
       productMeta:
         products.length > 1 ? `${products[0].toLowerCase()} +${products.length - 1}` : null,
@@ -188,7 +189,7 @@ function CustomersContent() {
               id: customer.id,
               name: customer.name,
               email: customer.email,
-              phone: null,
+              phone: customer.phone ?? null,
               productPrimary: "Not Assigned",
               productMeta: null,
               installmentPlan: "Not Set Up",

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/client";
+import { clearVendorVerificationReminderDismissals } from "@/lib/vendor-verification";
 
 export function AuthStateListener() {
   const pathname = usePathname();
@@ -14,10 +15,12 @@ export function AuthStateListener() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        clearVendorVerificationReminderDismissals();
         if (pathname.startsWith("/dashboards/")) {
           router.replace("/login");
         }
       } else if (event === "SIGNED_IN" && session) {
+        clearVendorVerificationReminderDismissals();
         router.refresh();
       }
     });

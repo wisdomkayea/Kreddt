@@ -3,6 +3,7 @@ import { signupSchema } from "@/lib/validation/auth";
 import { createClient } from "@/lib/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthErrorMessage } from "@/lib/auth-errors";
+import { getAuthRedirectSiteUrl } from "@/lib/site-url";
 
 export const POST = withAuthErrorHandling(async (req: Request) => {
   const body = await req.json();
@@ -45,7 +46,7 @@ export const POST = withAuthErrorHandling(async (req: Request) => {
     }
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
+  const siteUrl = getAuthRedirectSiteUrl(req.url);
   const emailRedirectTo = new URL("/auth/callback", siteUrl);
   emailRedirectTo.searchParams.set(
     "next",

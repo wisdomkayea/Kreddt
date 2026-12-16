@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -63,6 +63,69 @@ interface SavedBankAccount {
   accountNumber: string;
   accountName: string;
 }
+
+type BusinessEntityType =
+  | "OWNER"
+  | "PARTNERSHIP"
+  | "LIMITED_LIABILITY"
+  | "OTHER";
+
+type VendorVerificationStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "SKIPPED";
+
+interface VendorBusinessProfile {
+  businessName: string;
+  registeredName: string;
+  entityType: BusinessEntityType;
+  description: string;
+  phoneLine: string;
+  tinNumber: string | null;
+  social: string | null;
+  website: string | null;
+  registrationNumber: string | null;
+  documentFileName: string | null;
+  hasDocument: boolean;
+  verificationStatus: VendorVerificationStatus;
+  submittedAt: string | null;
+}
+
+interface BusinessProfileForm {
+  businessName: string;
+  registeredName: string;
+  entityType: BusinessEntityType | "";
+  description: string;
+  phoneLine: string;
+  tinNumber: string;
+  social: string;
+  website: string;
+  registrationNumber: string;
+}
+
+const EMPTY_BUSINESS_FORM: BusinessProfileForm = {
+  businessName: "",
+  registeredName: "",
+  entityType: "",
+  description: "",
+  phoneLine: "",
+  tinNumber: "",
+  social: "",
+  website: "",
+  registrationNumber: "",
+};
+
+const BUSINESS_ENTITY_OPTIONS: Array<{
+  value: BusinessEntityType;
+  label: string;
+}> = [
+  { value: "OWNER", label: "Owner" },
+  { value: "PARTNERSHIP", label: "Partnership" },
+  { value: "LIMITED_LIABILITY", label: "Limited Liability (LTD/PLC)" },
+  { value: "OTHER", label: "Other Registered Form" },
+];
 
 type SettingsSectionKey =
   | "OVERVIEW"
@@ -303,6 +366,7 @@ function SettingsOverview({
 }
 
 function VendorSettingsContent({ session }: { session: SessionUser }) {
+  const verificationDocumentInput = useRef<HTMLInputElement>(null);
   const [section, setSection] = useState<SettingsSectionKey>("OVERVIEW");
 
   const [templates, setTemplates] = useState<PolicyTemplate[]>([]);
@@ -334,18 +398,23 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
     accountNumber: "",
     accountName: session.name,
   });
-  const [businessForm, setBusinessForm] = useState({
-    businessName: `${session.name} Ventures`,
-    businessType: "Gadgets & Accessories",
-    description:
-      "Affordable quality products with flexible installment options for everyday customers.",
-    social: "@kreddtvendor",
-    website: "www.kreddt.com",
-    cacNumber: "",
-    registeredName: "",
-    verificationDate: "",
-    tinNumber: "",
-  });
+  const [businessForm, setBusinessForm] =
+    useState<BusinessProfileForm>(EMPTY_BUSINESS_FORM);
+  const [verificationStatus, setVerificationStatus] =
+    useState<VendorVerificationStatus>("DRAFT");
+  const [verificationSubmittedAt, setVerificationSubmittedAt] = useState<
+    string | null
+  >(null);
+  const [verificationDocumentName, setVerificationDocumentName] = useState<
+    string | null
+  >(null);
+  const [verificationDocument, setVerificationDocument] = useState<File | null>(
+    null,
+  );
+  const [loadingBusiness, setLoadingBusiness] = useState(false);
+  const [savingBusiness, setSavingBusiness] = useState(false);
+  const [submittingBusinessVerification, setSubmittingBusinessVerification] =
+    useState(false);
   const [securityForm, setSecurityForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -359,6 +428,31 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
   });
 
   const { presentError, success } = useNotifier();
+
+  function applyBusinessProfile(profile: VendorBusinessProfile | null) {
+    if (!profile) {
+      setBusinessForm(EMPTY_BUSINESS_FORM);
+      setVerificationStatus("DRAFT");
+      setVerificationSubmittedAt(null);
+      setVerificationDocumentName(null);
+      return;
+    }
+
+    setBusinessForm({
+      businessName: profile.businessName || profile.registeredName,
+      registeredName: profile.registeredName,
+      entityType: profile.entityType,
+      description: profile.description,
+      phoneLine: profile.phoneLine,
+      tinNumber: profile.tinNumber ?? "",
+      social: profile.social ?? "",
+      website: profile.website ?? "",
+      registrationNumber: profile.registrationNumber ?? "",
+    });
+    setVerificationStatus(profile.verificationStatus);
+    setVerificationSubmittedAt(profile.submittedAt);
+    setVerificationDocumentName(profile.documentFileName);
+  }
 
   const sectionTitle = useMemo(() => {
     if (section === "ACCOUNT") return "Account Settings";
@@ -466,6 +560,34 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
       .catch((error) => presentError(error, "Could not load wallet details"))
       .finally(() => setLoadingWallet(false));
   }, [presentError, session.name]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("section") === "BUSINESS") {
+      setSection("BUSINESS");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (section !== "BUSINESS") return;
+    let active = true;
+    setLoadingBusiness(true);
+    apiFetch<{ profile: VendorBusinessProfile | null }>(
+      "/api/vendor/business-profile",
+    )
+      .then(({ profile }) => {
+        if (active) applyBusinessProfile(profile);
+      })
+      .catch((error) => {
+        if (active) presentError(error, "Could not load business profile");
+      })
+      .finally(() => {
+        if (active) setLoadingBusiness(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [section, session.sub, presentError]);
 
   useEffect(() => {
     if (section === "AGREEMENTS") {
@@ -602,8 +724,77 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
     success("Account settings updated.");
   }
 
-  function saveBusinessProfile() {
-    success("Business profile saved.");
+  async function saveBusinessProfile() {
+    if (savingBusiness) return;
+    setSavingBusiness(true);
+    try {
+      const { profile } = await apiFetch<{
+        profile: VendorBusinessProfile;
+      }>("/api/vendor/business-profile", {
+        method: "PUT",
+        body: JSON.stringify(businessForm),
+      });
+      applyBusinessProfile(profile);
+      success("Business profile saved.");
+    } catch (error) {
+      presentError(error, "Could not save business profile");
+    } finally {
+      setSavingBusiness(false);
+    }
+  }
+
+  async function submitBusinessVerification() {
+    if (submittingBusinessVerification) return;
+    if (!businessForm.registrationNumber.trim()) {
+      presentError(
+        new Error("Enter a CAC registration number."),
+        "CAC number required",
+      );
+      return;
+    }
+    if (!verificationDocument) {
+      presentError(
+        new Error("Upload your CAC registration document."),
+        "Verification document required",
+      );
+      return;
+    }
+
+    setSubmittingBusinessVerification(true);
+    try {
+      const { profile } = await apiFetch<{
+        profile: VendorBusinessProfile;
+      }>("/api/vendor/business-profile", {
+        method: "PUT",
+        body: JSON.stringify(businessForm),
+      });
+      applyBusinessProfile(profile);
+
+      const formData = new FormData();
+      formData.set("registrationNumber", businessForm.registrationNumber.trim());
+      formData.set("document", verificationDocument);
+      const result = await apiFetch<{
+        profile: Pick<
+          VendorBusinessProfile,
+          "verificationStatus" | "submittedAt"
+        >;
+      }>("/api/vendor/business-profile/verification", {
+        method: "POST",
+        body: formData,
+      });
+      setVerificationStatus(result.profile.verificationStatus);
+      setVerificationSubmittedAt(result.profile.submittedAt);
+      setVerificationDocumentName(verificationDocument.name);
+      setVerificationDocument(null);
+      if (verificationDocumentInput.current) {
+        verificationDocumentInput.current.value = "";
+      }
+      success("Business verification submitted for review.");
+    } catch (error) {
+      presentError(error, "Could not submit business verification");
+    } finally {
+      setSubmittingBusinessVerification(false);
+    }
   }
 
   function updatePassword() {
@@ -843,6 +1034,11 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
 
         {section === "BUSINESS" && (
           <div className="space-y-4">
+            {loadingBusiness && (
+              <p className="text-sm text-ink/60" role="status">
+                Loading your saved business profile...
+              </p>
+            )}
             <Card className="p-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas/60">
@@ -850,10 +1046,11 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-ink">
-                    {businessForm.businessName}
+                    {businessForm.businessName || "Business profile"}
                   </p>
                   <p className="text-xs text-ink/55">
-                    Recommended 512x512px PNG or SVG, max 5MB.
+                    Keep these details consistent with your verification
+                    documents.
                   </p>
                 </div>
                 <Badge tone="active">Business Owner</Badge>
@@ -874,10 +1071,11 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Business Name
+                      Business / Trading Name
                     </label>
                     <Input
                       value={businessForm.businessName}
+                      disabled={loadingBusiness || savingBusiness}
                       onChange={(event) =>
                         setBusinessForm((current) => ({
                           ...current,
@@ -888,24 +1086,67 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Business Type
+                      Registered Entity / Legal Name
                     </label>
                     <Input
-                      value={businessForm.businessType}
+                      value={businessForm.registeredName}
+                      disabled={loadingBusiness || savingBusiness}
                       onChange={(event) =>
                         setBusinessForm((current) => ({
                           ...current,
-                          businessType: event.target.value,
+                          registeredName: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-ink">
+                      Business Entity Type
+                    </label>
+                    <select
+                      value={businessForm.entityType}
+                      disabled={loadingBusiness || savingBusiness}
+                      onChange={(event) =>
+                        setBusinessForm((current) => ({
+                          ...current,
+                          entityType: event.target.value as
+                            | BusinessEntityType
+                            | "",
+                        }))
+                      }
+                      className="h-10 w-full rounded-md border border-line bg-gold-50/50 px-3 text-sm text-ink focus:border-forest-400 focus:outline-none focus:ring-2 focus:ring-forest-300 disabled:opacity-60"
+                    >
+                      <option value="">Select business type</option>
+                      {BUSINESS_ENTITY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-ink">
+                      Business Phone Line
+                    </label>
+                    <Input
+                      type="tel"
+                      value={businessForm.phoneLine}
+                      disabled={loadingBusiness || savingBusiness}
+                      onChange={(event) =>
+                        setBusinessForm((current) => ({
+                          ...current,
+                          phoneLine: event.target.value,
                         }))
                       }
                     />
                   </div>
                   <div className="md:col-span-2">
                     <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Description
+                      Business Description
                     </label>
                     <textarea
                       value={businessForm.description}
+                      disabled={loadingBusiness || savingBusiness}
                       onChange={(event) =>
                         setBusinessForm((current) => ({
                           ...current,
@@ -917,10 +1158,26 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-ink">
+                      TIN Number (optional)
+                    </label>
+                    <Input
+                      value={businessForm.tinNumber}
+                      disabled={loadingBusiness || savingBusiness}
+                      onChange={(event) =>
+                        setBusinessForm((current) => ({
+                          ...current,
+                          tinNumber: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-ink">
                       Social
                     </label>
                     <Input
                       value={businessForm.social}
+                      disabled={loadingBusiness || savingBusiness}
                       onChange={(event) =>
                         setBusinessForm((current) => ({
                           ...current,
@@ -935,6 +1192,7 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                     </label>
                     <Input
                       value={businessForm.website}
+                      disabled={loadingBusiness || savingBusiness}
                       onChange={(event) =>
                         setBusinessForm((current) => ({
                           ...current,
@@ -943,6 +1201,15 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                       }
                     />
                   </div>
+                </div>
+
+                <div className="mt-5 flex justify-end">
+                  <Button
+                    onClick={saveBusinessProfile}
+                    disabled={loadingBusiness || savingBusiness}
+                  >
+                    {savingBusiness ? "Saving..." : "Save Business Details"}
+                  </Button>
                 </div>
               </CardBody>
             </Card>
@@ -955,37 +1222,43 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                       Business Verification & Credentials
                     </p>
                     <p className="text-xs text-ink/50">
-                      Information associated with your kreddt account
+                      Submit your CAC number and registration document for
+                      review.
                     </p>
                   </div>
-                  <Badge tone="completed">Verified</Badge>
+                  <Badge
+                    tone={
+                      verificationStatus === "APPROVED"
+                        ? "completed"
+                        : verificationStatus === "PENDING"
+                          ? "pending"
+                          : verificationStatus === "REJECTED"
+                            ? "missed"
+                            : "neutral"
+                    }
+                  >
+                    {verificationStatus === "APPROVED"
+                      ? "Verified"
+                      : verificationStatus === "PENDING"
+                        ? "Under review"
+                        : verificationStatus === "REJECTED"
+                          ? "Update required"
+                          : "Not verified"}
+                  </Badge>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-ink">
-                      CAC Number
+                      CAC Registration Number / RC Number
                     </label>
                     <Input
-                      value={businessForm.cacNumber}
+                      value={businessForm.registrationNumber}
+                      disabled={loadingBusiness || submittingBusinessVerification}
                       onChange={(event) =>
                         setBusinessForm((current) => ({
                           ...current,
-                          cacNumber: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Registered Entity/Legal Name
-                    </label>
-                    <Input
-                      value={businessForm.registeredName}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          registeredName: event.target.value,
+                          registrationNumber: event.target.value,
                         }))
                       }
                     />
@@ -995,33 +1268,87 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                       Verification Date
                     </label>
                     <Input
-                      value={businessForm.verificationDate}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          verificationDate: event.target.value,
-                        }))
+                      value={
+                        verificationSubmittedAt
+                          ? formatDate(verificationSubmittedAt)
+                          : "Not submitted"
                       }
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      TIN Number
-                    </label>
-                    <Input
-                      value={businessForm.tinNumber}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          tinNumber: event.target.value,
-                        }))
-                      }
+                      disabled
                     />
                   </div>
                 </div>
 
+                <div className="mt-4">
+                  <label
+                    htmlFor="verificationDocument"
+                    className="mb-1.5 block text-sm font-medium text-ink"
+                  >
+                    CAC Registration Document (PDF, JPG, or PNG; max 4 MB)
+                  </label>
+                  <input
+                    ref={verificationDocumentInput}
+                    id="verificationDocument"
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
+                    disabled={loadingBusiness || submittingBusinessVerification}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      if (file && file.size > 4 * 1024 * 1024) {
+                        setVerificationDocument(null);
+                        event.target.value = "";
+                        presentError(
+                          new Error("The document must be 4 MB or smaller."),
+                          "Document is too large",
+                        );
+                        return;
+                      }
+                      if (
+                        file &&
+                        !["application/pdf", "image/jpeg", "image/png"].includes(
+                          file.type,
+                        )
+                      ) {
+                        setVerificationDocument(null);
+                        event.target.value = "";
+                        presentError(
+                          new Error("Upload a PDF, JPG, or PNG document."),
+                          "Unsupported document type",
+                        );
+                        return;
+                      }
+                      setVerificationDocument(file);
+                    }}
+                    className="block w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-canvas file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
+                  />
+                  {verificationDocumentName && !verificationDocument && (
+                    <a
+                      href="/api/vendor/business-profile/verification"
+                      className="mt-2 inline-block text-xs font-medium text-primary-strong underline"
+                    >
+                      Download current document: {verificationDocumentName}
+                    </a>
+                  )}
+                  {verificationDocument && (
+                    <p className="mt-2 text-xs text-ink/60">
+                      Selected: {verificationDocument.name}
+                    </p>
+                  )}
+                </div>
+
                 <div className="mt-5 flex justify-end">
-                  <Button onClick={saveBusinessProfile}>Save</Button>
+                  <Button
+                    onClick={submitBusinessVerification}
+                    disabled={
+                      loadingBusiness ||
+                      submittingBusinessVerification ||
+                      verificationStatus === "PENDING" ||
+                      verificationStatus === "APPROVED"
+                    }
+                  >
+                    {submittingBusinessVerification
+                      ? "Submitting..."
+                      : "Submit for Verification"}
+                  </Button>
                 </div>
               </CardBody>
             </Card>

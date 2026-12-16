@@ -36,7 +36,7 @@ interface CustomerOption {
   name: string;
   email: string;
   role: string;
-  phone?: string;
+  phone?: string | null;
 }
 
 interface PolicyTemplate {

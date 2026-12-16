@@ -56,6 +56,18 @@ async function constraintExists(constraintName: string) {
   return Number(rows[0]?.count ?? 0) > 0;
 }
 
+async function rowLevelSecurityEnabled(tableName: string) {
+  const rows = await prisma.$queryRaw<Array<{ enabled: boolean }>>`
+    SELECT table_info.relrowsecurity AS "enabled"
+    FROM pg_class table_info
+    JOIN pg_namespace schema_info ON schema_info.oid = table_info.relnamespace
+    WHERE schema_info.nspname = 'public'
+      AND table_info.relname = ${tableName}
+      AND table_info.relkind = 'r'
+  `;
+  return rows[0]?.enabled ?? false;
+}
+
 async function migrationApplied(migrationName: string) {
   const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
     SELECT COUNT(*)::bigint AS "count"
@@ -78,6 +90,7 @@ async function main() {
     "CustomerWallet",
     "CustomerWalletTransaction",
     "VendorBusinessProfile",
+    "VendorCustomer",
     "ProductPackage",
     "ProductPackageItem",
     "VendorPolicyTemplate",
@@ -91,6 +104,34 @@ async function main() {
     });
   }
 
+  const rlsProtectedTables = [
+    "User",
+    "VendorBusinessProfile",
+    "VendorCustomer",
+    "Group",
+    "GroupMember",
+    "Contribution",
+    "Payout",
+    "Product",
+    "ProductPackage",
+    "ProductPackageItem",
+    "Installment",
+    "VendorPolicyTemplate",
+    "Payment",
+    "CustomerWallet",
+    "CustomerWalletTransaction",
+    "PaymentIssue",
+    "WalletWithdrawal",
+    "AuditLog",
+  ];
+
+  for (const table of rlsProtectedTables) {
+    checks.push({
+      name: `rls:${table}`,
+      passed: await rowLevelSecurityEnabled(table),
+    });
+  }
+
   const requiredColumns: Array<[string, string]> = [
     ["Product", "imageUrl"],
     ["Product", "kind"],
@@ -99,6 +140,8 @@ async function main() {
     ["Installment", "policyTemplateContent"],
     ["Installment", "policyAppliedAt"],
     ["Installment", "policyAcceptedAt"],
+    ["VendorCustomer", "displayName"],
+    ["VendorCustomer", "phone"],
   ];
 
   for (const [table, column] of requiredColumns) {
@@ -126,6 +169,8 @@ async function main() {
     "CustomerWallet_customerId_key",
     "CustomerWalletTransaction_walletId_createdAt_idx",
     "CustomerWalletTransaction_reference_key",
+    "VendorCustomer_vendorId_createdAt_idx",
+    "VendorCustomer_customerId_idx",
   ];
 
   for (const index of requiredIndexes) {
@@ -141,6 +186,8 @@ async function main() {
     "WalletWithdrawal_vendorId_fkey",
     "CustomerWallet_customerId_fkey",
     "CustomerWalletTransaction_walletId_fkey",
+    "VendorCustomer_vendorId_fkey",
+    "VendorCustomer_customerId_fkey",
   ];
 
   for (const constraint of requiredConstraints) {
@@ -173,6 +220,18 @@ async function main() {
   checks.push({
     name: "migration:0018_remove_legacy_password_reset",
     passed: await migrationApplied("0018_remove_legacy_password_reset"),
+  });
+  checks.push({
+    name: "migration:0019_vendor_business_profile_sync",
+    passed: await migrationApplied("0019_vendor_business_profile_sync"),
+  });
+  checks.push({
+    name: "migration:0020_vendor_customer_ownership",
+    passed: await migrationApplied("0020_vendor_customer_ownership"),
+  });
+  checks.push({
+    name: "migration:0021_lock_down_public_data_api",
+    passed: await migrationApplied("0021_lock_down_public_data_api"),
   });
 
   let failed = 0;

@@ -327,7 +327,20 @@ export async function createInstallmentPlan(
   let customerId = input.customerId;
   let customerCreated = false;
 
-  if (!customerId) {
+  if (customerId) {
+    const vendorCustomer = await prisma.vendorCustomer.findUnique({
+      where: {
+        vendorId_customerId: { vendorId, customerId },
+      },
+      select: { customerId: true },
+    });
+    if (!vendorCustomer) {
+      throw new ApiError(
+        "Add this customer to your business before creating an installment plan",
+        403,
+      );
+    }
+  } else {
     const email = input.customerEmail?.trim().toLowerCase();
     if (!email) {
       throw new ApiError(
@@ -355,6 +368,21 @@ export async function createInstallmentPlan(
       customerId = customer.id;
       customerCreated = true;
     }
+
+    await prisma.vendorCustomer.upsert({
+      where: {
+        vendorId_customerId: { vendorId, customerId },
+      },
+      create: {
+        vendorId,
+        customerId,
+        displayName:
+          input.customerName.trim() || email.split("@")[0] || "Customer",
+      },
+      update: {
+        displayName: input.customerName.trim(),
+      },
+    });
   }
 
   if (!customerId) {
@@ -512,11 +540,14 @@ export async function createInstallmentPlan(
 }
 
 export async function recordPayment(
-  actorId: string,
+  vendorId: string,
   input: RecordPaymentInput,
 ) {
-  const installment = await prisma.installment.findUnique({
-    where: { id: input.installmentId },
+  const installment = await prisma.installment.findFirst({
+    where: {
+      id: input.installmentId,
+      product: { vendorId },
+    },
     include: { product: true },
   });
   if (!installment) throw new ApiError("Installment plan not found", 404);
@@ -617,7 +648,7 @@ export async function recordPayment(
   );
 
   await logAudit({
-    actorId,
+    actorId: vendorId,
     action: "PAYMENT_RECORDED",
     entityType: "Payment",
     entityId: payment.id,
@@ -640,14 +671,14 @@ export async function markInstallmentDefaulted(
   vendorId: string,
   installmentId: string,
 ) {
-  const installment = await prisma.installment.findUnique({
-    where: { id: installmentId },
+  const installment = await prisma.installment.findFirst({
+    where: {
+      id: installmentId,
+      product: { vendorId },
+    },
     include: { product: true },
   });
   if (!installment) throw new ApiError("Installment plan not found", 404);
-  if (installment.product.vendorId !== vendorId) {
-    throw new ApiError("You can only update your own installment plans", 403);
-  }
   if (installment.status === "COMPLETED") {
     throw new ApiError("Cannot default a completed installment plan", 400);
   }
@@ -922,7 +953,31 @@ export async function listVendorInstallments(vendorId: string) {
     orderBy: { createdAt: "desc" },
   });
 
-  return withRepaymentPreview(installments);
+  const customerIds = Array.from(
+    new Set(installments.map((installment) => installment.customerId)),
+  );
+  const vendorCustomers = await prisma.vendorCustomer.findMany({
+    where: { vendorId, customerId: { in: customerIds } },
+    select: { customerId: true, displayName: true, phone: true },
+  });
+  const customerById = new Map(
+    vendorCustomers.map((customer) => [customer.customerId, customer]),
+  );
+  const withVendorCustomerDetails = installments.map((installment) => {
+    const vendorCustomer = customerById.get(installment.customerId);
+    return vendorCustomer
+      ? {
+          ...installment,
+          customer: {
+            ...installment.customer,
+            name: vendorCustomer.displayName,
+            phone: vendorCustomer.phone,
+          },
+        }
+      : installment;
+  });
+
+  return withRepaymentPreview(withVendorCustomerDetails);
 }
 
 export async function listVendorPolicyTemplates(vendorId: string) {
@@ -1177,6 +1232,22 @@ export async function createVendorCustomer(
       },
     }));
 
+  const vendorCustomer = await prisma.vendorCustomer.upsert({
+    where: {
+      vendorId_customerId: { vendorId, customerId: customer.id },
+    },
+    create: {
+      vendorId,
+      customerId: customer.id,
+      displayName: name,
+      phone,
+    },
+    update: {
+      displayName: name,
+      phone,
+    },
+  });
+
   if (!existing && customer.id) {
     await logAudit({
       actorId: vendorId,
@@ -1193,9 +1264,9 @@ export async function createVendorCustomer(
 
   return {
     id: customer.id,
-    name: customer.name,
+    name: vendorCustomer.displayName,
     email: customer.email,
-    phone,
+    phone: vendorCustomer.phone,
     created: !existing,
   };
 }
@@ -1412,13 +1483,16 @@ export async function updateProductPackage(
     });
 
     if (existing.packageProductId) {
-      await tx.product.update({
-        where: { id: existing.packageProductId },
+      const updatedPackageProduct = await tx.product.updateMany({
+        where: { id: existing.packageProductId, vendorId },
         data: {
           name: packageName,
           ...(input.description !== undefined ? { description } : {}),
         },
       });
+      if (updatedPackageProduct.count !== 1) {
+        throw new ApiError("Package product not found", 404);
+      }
     }
 
     return packageRow;

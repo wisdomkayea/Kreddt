@@ -2,11 +2,11 @@ import { ApiError, withAuthErrorHandling, ok } from "@/lib/api-response";
 import { passwordResetRequestSchema } from "@/lib/validation/auth";
 import { createClient } from "@/lib/server";
 import { getAuthErrorMessage } from "@/lib/auth-errors";
+import { getAuthRedirectSiteUrl } from "@/lib/site-url";
 
 export const POST = withAuthErrorHandling(async (request: Request) => {
   const input = passwordResetRequestSchema.parse(await request.json());
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
+  const siteUrl = getAuthRedirectSiteUrl(request.url);
   const redirectTo = new URL("/auth/callback", siteUrl);
   redirectTo.searchParams.set("next", "/reset-password");
   const supabase = await createClient();

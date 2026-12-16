@@ -6,7 +6,14 @@ import { Card, CardBody } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
+import {
+  dismissVendorVerificationReminder,
+  isVendorVerificationReminderDismissed,
+  needsVendorVerification,
+  type VendorVerificationStatus,
+} from "@/lib/vendor-verification";
 import { formatDate, formatMoney, formatTime } from "@/lib/formatters";
+import { X } from "lucide-react";
 import {
   Landmark,
   Receipt,
@@ -269,6 +276,74 @@ function LoadingBlock() {
   );
 }
 
+function VendorVerificationReminder({ vendorId }: { vendorId: string }) {
+  const [visible, setVisible] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<{
+      profile: { verificationStatus: VendorVerificationStatus } | null;
+    }>("/api/vendor/business-profile")
+      .then(({ profile }) => {
+        if (!active) return;
+        const status = profile?.verificationStatus ?? "DRAFT";
+        setVisible(
+          needsVendorVerification(status) &&
+            !isVendorVerificationReminderDismissed(vendorId),
+        );
+        setLoadError(false);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [vendorId]);
+
+  if (loadError) {
+    return (
+      <p role="status" className="text-xs text-red-600">
+        Business verification status could not be loaded. Refresh to try again.
+      </p>
+    );
+  }
+  if (!visible) return null;
+
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+      <div>
+        <p className="text-sm font-semibold text-amber-950">
+          Complete your vendor verification
+        </p>
+        <p className="mt-1 text-xs text-amber-900/80">
+          Submit your business details and CAC document to finish verifying
+          your account.
+        </p>
+        <Link
+          href="/dashboards/vendor-hub/settings?section=BUSINESS"
+          className="mt-2 inline-flex text-xs font-semibold text-amber-950 underline underline-offset-2"
+        >
+          Continue verification
+        </Link>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          dismissVendorVerificationReminder(vendorId);
+          setVisible(false);
+        }}
+        className="rounded p-1 text-amber-900 hover:bg-amber-100"
+        aria-label="Dismiss business verification reminder"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export default function VendorHubDashboardPage() {
   return (
     <DashboardShell>
@@ -282,6 +357,7 @@ export default function VendorHubDashboardPage() {
               Here&apos;s an overview of your vendor activity
             </p>
           </div>
+          <VendorVerificationReminder vendorId={session.sub} />
           <VendorView />
         </div>
       )}
