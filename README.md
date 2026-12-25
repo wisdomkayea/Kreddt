@@ -24,8 +24,8 @@ src/
     api/               # REST endpoints, grouped by resource
     (auth)/login|signup
     dashboards/
-      vendor-dashboard/   # Vendor dashboard + installment tracking
-      customer-dashboard/ # Customer dashboard + account management
+      vendor/   # Vendor dashboard + installment tracking
+      customer/ # Customer dashboard + account management
   lib/                 # Cross-cutting: prisma client, auth/session, validation, api helpers
   services/            # Vendor, customer, and audit business logic
   components/          # Shared UI primitives and dashboard layout

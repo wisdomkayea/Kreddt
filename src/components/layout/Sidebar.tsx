@@ -29,60 +29,60 @@ import Image from "next/image";
 const NAV: Record<Role, { href: string; label: string; icon: any }[]> = {
   VENDOR: [
     {
-      href: "/dashboards/vendor-dashboard/dashboard",
+      href: "/dashboards/vendor/dashboard",
       label: "Dashboard",
       icon: LayoutDashboard,
     },
     {
-      href: "/dashboards/vendor-dashboard/customers",
+      href: "/dashboards/vendor/customers",
       label: "Customers",
       icon: Users,
     },
     {
-      href: "/dashboards/vendor-dashboard/products",
+      href: "/dashboards/vendor/products",
       label: "Products",
       icon: ShoppingBag,
     },
     {
-      href: "/dashboards/vendor-dashboard/installments",
+      href: "/dashboards/vendor/installments",
       label: "Installments",
       icon: Layers,
     },
-    { href: "/dashboards/vendor-dashboard/payment", label: "Payments", icon: Wallet },
+    { href: "/dashboards/vendor/payment", label: "Payments", icon: Wallet },
     {
-      href: "/dashboards/vendor-dashboard/settings",
+      href: "/dashboards/vendor/settings",
       label: "Settings",
       icon: Settings,
     },
     {
-      href: "/dashboards/vendor-dashboard/help",
+      href: "/dashboards/vendor/help",
       label: "Help and Support",
       icon: LifeBuoy,
     },
   ],
   CUSTOMER: [
     {
-      href: "/dashboards/customer-dashboard/dashboard",
+      href: "/dashboards/customer/dashboard",
       label: "Dashboard",
       icon: LayoutDashboard,
     },
     {
-      href: "/dashboards/customer-dashboard/my-purchases",
+      href: "/dashboards/customer/my-purchases",
       label: "My Purchases",
       icon: ShoppingBag,
     },
     {
-      href: "/dashboards/customer-dashboard/installments",
+      href: "/dashboards/customer/installments",
       label: "My installments",
       icon: Store,
     },
     {
-      href: "/dashboards/customer-dashboard/payment",
+      href: "/dashboards/customer/payment",
       label: "Payment",
       icon: Wallet,
     },
     {
-      href: "/dashboards/customer-dashboard/settings",
+      href: "/dashboards/customer/settings",
       label: "Settings",
       icon: Settings,
     },
