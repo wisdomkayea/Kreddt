@@ -27,82 +27,62 @@ import KreddtIcon from "../../../assets/icons/Kreddt-icon.svg";
 import Image from "next/image";
 
 const NAV: Record<Role, { href: string; label: string; icon: any }[]> = {
-  ADMIN: [
-    {
-      href: "/dashboards/group-admin/dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboard,
-    },
-    { href: "/dashboards/group-admin/groups", label: "Groups", icon: Users },
-  ],
-  MEMBER: [
-    {
-      href: "/dashboards/group-member/dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboard,
-    },
-    {
-      href: "/dashboards/group-member/groups",
-      label: "My groups",
-      icon: Users,
-    },
-  ],
   VENDOR: [
     {
-      href: "/dashboards/vendor-hub/dashboard",
+      href: "/dashboards/vendor-dashboard/dashboard",
       label: "Dashboard",
       icon: LayoutDashboard,
     },
     {
-      href: "/dashboards/vendor-hub/customers",
+      href: "/dashboards/vendor-dashboard/customers",
       label: "Customers",
       icon: Users,
     },
     {
-      href: "/dashboards/vendor-hub/products",
+      href: "/dashboards/vendor-dashboard/products",
       label: "Products",
       icon: ShoppingBag,
     },
     {
-      href: "/dashboards/vendor-hub/installments",
+      href: "/dashboards/vendor-dashboard/installments",
       label: "Installments",
       icon: Layers,
     },
-    { href: "/dashboards/vendor-hub/payment", label: "Payments", icon: Wallet },
+    { href: "/dashboards/vendor-dashboard/payment", label: "Payments", icon: Wallet },
     {
-      href: "/dashboards/vendor-hub/settings",
+      href: "/dashboards/vendor-dashboard/settings",
       label: "Settings",
       icon: Settings,
     },
     {
-      href: "/dashboards/vendor-hub/help",
+      href: "/dashboards/vendor-dashboard/help",
       label: "Help and Support",
       icon: LifeBuoy,
     },
   ],
   CUSTOMER: [
     {
-      href: "/dashboards/vendor-customer/dashboard",
+      href: "/dashboards/customer-dashboard/dashboard",
       label: "Dashboard",
       icon: LayoutDashboard,
     },
     {
-      href: "/dashboards/vendor-customer/my-purchases",
+      href: "/dashboards/customer-dashboard/my-purchases",
       label: "My Purchases",
       icon: ShoppingBag,
     },
     {
-      href: "/dashboards/vendor-customer/installments",
+      href: "/dashboards/customer-dashboard/installments",
       label: "My installments",
       icon: Store,
     },
     {
-      href: "/dashboards/vendor-customer/payment",
+      href: "/dashboards/customer-dashboard/payment",
       label: "Payment",
       icon: Wallet,
     },
     {
-      href: "/dashboards/vendor-customer/settings",
+      href: "/dashboards/customer-dashboard/settings",
       label: "Settings",
       icon: Settings,
     },
@@ -110,14 +90,12 @@ const NAV: Record<Role, { href: string; label: string; icon: any }[]> = {
 };
 
 const ROLE_LABEL: Record<Role, string> = {
-  ADMIN: "Admin",
-  MEMBER: "Member",
   VENDOR: "Vendor",
   CUSTOMER: "Customer",
 };
 
 export function getPageTitle(role: Role, pathname: string) {
-  const items = NAV[role] ?? NAV.MEMBER;
+  const items = NAV[role];
   const match = items.find(
     (item) => pathname === item.href || pathname.startsWith(item.href + "/"),
   );
@@ -128,7 +106,7 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const items = NAV[role] ?? NAV.MEMBER;
+  const items = NAV[role];
   const { presentError } = useNotifier();
 
   useEffect(() => {

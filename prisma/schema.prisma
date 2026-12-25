@@ -9,8 +9,6 @@ datasource db {
 }
 
 enum Role {
-  ADMIN
-  MEMBER
   VENDOR
   CUSTOMER
 }
@@ -28,23 +26,6 @@ enum BusinessVerificationStatus {
   APPROVED
   REJECTED
   SKIPPED
-}
-
-enum Frequency {
-  DAILY
-  WEEKLY
-  MONTHLY
-}
-
-enum ContributionStatus {
-  PAID
-  PENDING
-  MISSED
-}
-
-enum PayoutStatus {
-  PENDING
-  COMPLETED
 }
 
 enum InstallmentStatus {
@@ -120,12 +101,6 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  // Ajo relations
-  groupsOwned   Group[]        @relation("GroupAdmin")
-  groupMembers  GroupMember[]
-  contributions Contribution[]
-  payouts       Payout[]
-
   // Vendor relations
   products          Product[]              @relation("VendorProducts")
   productPackages   ProductPackage[]       @relation("VendorPackages")
@@ -177,67 +152,6 @@ model VendorCustomer {
   @@id([vendorId, customerId])
   @@index([vendorId, createdAt])
   @@index([customerId])
-}
-
-model Group {
-  id                 String    @id @default(cuid())
-  name               String
-  contributionAmount Decimal   @db.Decimal(14, 2)
-  frequency          Frequency
-  startDate          DateTime
-  totalMembers       Int
-  adminId            String
-  admin              User      @relation("GroupAdmin", fields: [adminId], references: [id])
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  members       GroupMember[]
-  contributions Contribution[]
-  payouts       Payout[]
-
-  @@index([adminId])
-}
-
-model GroupMember {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id])
-  groupId     String
-  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  payoutOrder Int
-  joinedAt    DateTime @default(now())
-
-  @@unique([userId, groupId])
-  @@index([groupId])
-}
-
-model Contribution {
-  id        String             @id @default(cuid())
-  groupId   String
-  group     Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  memberId  String
-  member    User               @relation(fields: [memberId], references: [id])
-  amount    Decimal            @db.Decimal(14, 2)
-  status    ContributionStatus @default(PENDING)
-  createdAt DateTime           @default(now())
-
-  @@index([groupId])
-  @@index([memberId])
-}
-
-model Payout {
-  id          String       @id @default(cuid())
-  groupId     String
-  group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  memberId    String
-  member      User         @relation(fields: [memberId], references: [id])
-  payoutOrder Int
-  status      PayoutStatus @default(PENDING)
-  paidAt      DateTime?
-  createdAt   DateTime     @default(now())
-
-  @@unique([groupId, payoutOrder])
-  @@index([groupId])
 }
 
 model Product {

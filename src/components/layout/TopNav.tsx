@@ -75,7 +75,7 @@ export function TopNav({ title, name, role }: Props) {
             >
               {hasVerificationReminder ? (
                 <Link
-                  href="/dashboards/vendor-hub/settings?section=BUSINESS"
+                  href="/dashboards/vendor-dashboard/settings?section=BUSINESS"
                   onClick={() => setNotificationsOpen(false)}
                   className="block rounded-lg p-3 hover:bg-canvas/60"
                 >
