@@ -83,7 +83,7 @@ export function DashboardShell({
 }
 
 function roleForPathname(pathname: string): Role | null {
-  if (pathname.startsWith("/dashboards/vendor-dashboard")) return "VENDOR";
-  if (pathname.startsWith("/dashboards/customer-dashboard")) return "CUSTOMER";
+  if (pathname.startsWith("/dashboards/vendor")) return "VENDOR";
+  if (pathname.startsWith("/dashboards/customer")) return "CUSTOMER";
   return null;
 }
