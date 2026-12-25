@@ -15,6 +15,24 @@ async function tableExists(tableName: string) {
   return Boolean(rows[0]?.exists);
 }
 
+async function legacyGroupDataRemoved() {
+  const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    SELECT COUNT(*)::bigint AS "count"
+    FROM "User"
+    WHERE "role"::text IN ('ADMIN', 'MEMBER')
+  `;
+  return Number(rows[0]?.count ?? 0) === 0;
+}
+
+async function groupAuditDataRemoved() {
+  const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    SELECT COUNT(*)::bigint AS "count"
+    FROM "AuditLog"
+    WHERE "entityType" IN ('Group', 'Contribution', 'Payout')
+  `;
+  return Number(rows[0]?.count ?? 0) === 0;
+}
+
 async function columnExists(tableName: string, columnName: string) {
   const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`
     SELECT COUNT(*)::bigint AS "count"
@@ -108,10 +126,6 @@ async function main() {
     "User",
     "VendorBusinessProfile",
     "VendorCustomer",
-    "Group",
-    "GroupMember",
-    "Contribution",
-    "Payout",
     "Product",
     "ProductPackage",
     "ProductPackageItem",
@@ -131,6 +145,22 @@ async function main() {
       passed: await rowLevelSecurityEnabled(table),
     });
   }
+
+  for (const table of ["Group", "GroupMember", "Contribution", "Payout"]) {
+    checks.push({
+      name: `table:${table}_removed`,
+      passed: !(await tableExists(table)),
+    });
+  }
+
+  checks.push({
+    name: "data:legacy_group_roles_removed",
+    passed: await legacyGroupDataRemoved(),
+  });
+  checks.push({
+    name: "data:group_audit_entries_removed",
+    passed: await groupAuditDataRemoved(),
+  });
 
   const requiredColumns: Array<[string, string]> = [
     ["Product", "imageUrl"],
@@ -232,6 +262,10 @@ async function main() {
   checks.push({
     name: "migration:0021_lock_down_public_data_api",
     passed: await migrationApplied("0021_lock_down_public_data_api"),
+  });
+  checks.push({
+    name: "migration:0022_remove_ajo_groups",
+    passed: await migrationApplied("0022_remove_ajo_groups"),
   });
 
   let failed = 0;

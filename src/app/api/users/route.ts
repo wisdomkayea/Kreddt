@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-/** Lightweight directory lookup used when adding group members or assigning installments. */
+/** Lightweight directory lookup used when assigning installments. */
 export const GET = withErrorHandling(async (req: Request) => {
   const session = await requireSession();
   const url = new URL(req.url);
@@ -45,27 +45,6 @@ export const GET = withErrorHandling(async (req: Request) => {
         phone,
       })),
     );
-  }
-
-  if (
-    (session.role === "ADMIN" || session.role === "MEMBER") &&
-    role === "MEMBER"
-  ) {
-    const users = await prisma.user.findMany({
-      where: {
-        role: "MEMBER",
-        OR: q
-          ? [
-              { name: { contains: q, mode: "insensitive" } },
-              { email: { contains: q, mode: "insensitive" } },
-            ]
-          : undefined,
-      },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, name: true, email: true, role: true },
-      take: 200,
-    });
-    return ok(users);
   }
 
   throw new ApiError("You cannot access this user directory", 403);

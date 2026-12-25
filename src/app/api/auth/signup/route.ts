@@ -52,7 +52,7 @@ export const POST = withAuthErrorHandling(async (req: Request) => {
     "next",
     input.role === "VENDOR"
       ? "/signup?step=business"
-      : "/dashboards/vendor-customer/dashboard",
+      : "/dashboards/customer-dashboard/dashboard",
   );
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({

@@ -83,9 +83,7 @@ export function DashboardShell({
 }
 
 function roleForPathname(pathname: string): Role | null {
-  if (pathname.startsWith("/dashboards/group-admin")) return "ADMIN";
-  if (pathname.startsWith("/dashboards/group-member")) return "MEMBER";
-  if (pathname.startsWith("/dashboards/vendor-hub")) return "VENDOR";
-  if (pathname.startsWith("/dashboards/vendor-customer")) return "CUSTOMER";
+  if (pathname.startsWith("/dashboards/vendor-dashboard")) return "VENDOR";
+  if (pathname.startsWith("/dashboards/customer-dashboard")) return "CUSTOMER";
   return null;
 }

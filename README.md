@@ -1,7 +1,7 @@
 # Kreddt
 
-A production-structured Next.js 14 + Prisma app for managing Ajo/Esusu contribution
-groups and vendor installment ("pay small small") plans, built from the Kreddt PRD.
+A production-structured Next.js 14 + Prisma app for vendor installment
+("pay small small") plans and customer account management.
 
 ## Stack
 
@@ -14,7 +14,7 @@ groups and vendor installment ("pay small small") plans, built from the Kreddt P
 
 All new frontend development, redesigns, and component restructures must follow
 [`FRONTEND_DESIGN_SKILLS.md`](./FRONTEND_DESIGN_SKILLS.md) as the single source
-of UI/UX implementation rules for the Vendor Hub experience.
+of UI/UX implementation rules for the Vendor Dashboard experience.
 
 ## Folder structure
 
@@ -23,14 +23,12 @@ src/
   app/                # Pages (App Router) + API routes
     api/               # REST endpoints, grouped by resource
     (auth)/login|signup
-    dashboard/         # Role-based dashboard
-    groups/[id]/       # Group detail: contributions, rotation wheel, payouts
-    vendor/            # Vendor dashboard + installment tracking
+    dashboards/
+      vendor-dashboard/   # Vendor dashboard + installment tracking
+      customer-dashboard/ # Customer dashboard + account management
   lib/                 # Cross-cutting: prisma client, auth/session, validation, api helpers
-  services/            # Business logic, one module per domain (group, contribution,
-                       # payout, vendor, dashboard, audit) — API routes stay thin and
-                       # only orchestrate service calls + validation
-  components/          # ui/ (primitives), layout/ (shell), groups/ (RotationWheel), vendor/
+  services/            # Vendor, customer, and audit business logic
+  components/          # Shared UI primitives and dashboard layout
   middleware.ts        # Supabase session refresh and dashboard route protection
 prisma/
   schema.prisma        # Full data model from the PRD
