@@ -13,17 +13,18 @@ import {
   type VendorVerificationStatus,
 } from "@/lib/vendor-verification";
 import { formatDate, formatMoney, formatTime } from "@/lib/formatters";
-import { X } from "lucide-react";
-import {
-  Landmark,
-  Receipt,
-  HandCoins,
-  CheckCircle2,
-  Wallet,
-  Eye,
-} from "lucide-react";
+
+import CompletedIcon from "../../../../../assets/icons/completed.svg";
+import CloseIcon from "../../../../../assets/icons/close.svg";
+import EyeIcon from "../../../../../assets/icons/eye.svg";
+import MoneyIcon from "../../../../../assets/icons/money-icon.svg";
+import OutstandingIcon from "../../../../../assets/icons/outstanding-icon.svg";
+import RevenueIcon from "../../../../../assets/icons/revenue-icon.svg";
+import WalletIcon from "../../../../../assets/icons/wallet-icon.svg";
+
 import type { SessionUser } from "@/types";
 import Link from "next/link";
+import Image, { type StaticImageData } from "next/image";
 import headerImage from "../../../../../assets/images/Header.jpg";
 
 interface VendorDashboardData {
@@ -64,18 +65,18 @@ function reference(id: string) {
 function SummaryStat({
   label,
   value,
-  icon: Icon,
+  icon,
 }: {
   label: string;
   value: string;
-  icon: typeof Landmark;
+  icon: StaticImageData;
 }) {
   return (
     <Card className="rounded-2xl border-gray-200 p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-normal leading-4 text-gray-500">{label}</p>
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100">
-          <Icon className="h-4 w-4 text-gray-700" />
+          <Image src={icon} alt="" width={16} height={16} className="h-4 w-4" />
         </div>
       </div>
       <p className="ledger-figure mt-3 text-[24px] font-bold leading-7 text-gray-900">
@@ -129,7 +130,13 @@ function VendorView() {
         <div className="relative flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white">
-              <Wallet className="h-5 w-5 text-amber-500" />
+              <Image
+                src={WalletIcon}
+                alt=""
+                width={20}
+                height={20}
+                className="h-5 w-5"
+              />
             </div>
             <div>
               <p className="text-sm font-medium leading-5 text-white/80">
@@ -148,7 +155,13 @@ function VendorView() {
             className="rounded-full bg-white/15 p-1.5 text-white/90"
             aria-label="Toggle wallet balance visibility"
           >
-            <Eye className="h-4 w-4" />
+            <Image
+              src={EyeIcon}
+              alt=""
+              width={16}
+              height={16}
+              className="h-4 w-4 brightness-0 invert"
+            />
           </button>
         </div>
       </div>
@@ -157,22 +170,22 @@ function VendorView() {
         <SummaryStat
           label="Total Revenue"
           value={formatMoney(dashboardData.totalRevenue)}
-          icon={Landmark}
+          icon={RevenueIcon}
         />
         <SummaryStat
           label="Total Billed"
           value={formatMoney(dashboardData.analytics.totalBilled)}
-          icon={Receipt}
+          icon={MoneyIcon}
         />
         <SummaryStat
           label="Outstanding Balances"
           value={formatMoney(dashboardData.outstandingPayments)}
-          icon={HandCoins}
+          icon={OutstandingIcon}
         />
         <SummaryStat
           label="Completed Installments"
           value={String(dashboardData.analytics.completedInstallments)}
-          icon={CheckCircle2}
+          icon={CompletedIcon}
         />
       </div>
 
@@ -338,7 +351,13 @@ function VendorVerificationReminder({ vendorId }: { vendorId: string }) {
         className="rounded p-1 text-amber-900 hover:bg-amber-100"
         aria-label="Dismiss business verification reminder"
       >
-        <X className="h-4 w-4" aria-hidden="true" />
+        <Image
+          src={CloseIcon}
+          alt=""
+          width={16}
+          height={16}
+          className="h-4 w-4"
+        />
       </button>
     </div>
   );
