@@ -161,7 +161,7 @@ function VendorView() {
               <p className="text-sm font-medium leading-5 text-white/80">
                 Kreddt Wallet
               </p>
-             <div className="flex items-center gap-4 h-10">
+             <div className="flex items-center gap-2 h-10">
                <p className="ledger-figure text-[32px] font-[600] leading-10 tracking-normal">
                 {walletBalanceVisible 
                   ? (

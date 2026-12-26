@@ -1,6 +1,6 @@
 import { ApiError } from "@/lib/api-response";
 import { prisma } from "@/lib/prisma";
-import type { VendorBusinessProfileInput } from "@/lib/validation/vendorBusinessProfile";
+import type { VendorBusinessProfileDraft } from "@/lib/validation/vendorBusinessProfile";
 
 export async function getVendorBusinessProfile(vendorId: string) {
   const profile = await prisma.vendorBusinessProfile.findUnique({
@@ -33,7 +33,7 @@ export async function getVendorBusinessProfile(vendorId: string) {
 
 export async function saveVendorBusinessProfile(
   vendorId: string,
-  input: VendorBusinessProfileInput,
+  input: VendorBusinessProfileDraft,
 ) {
   const data = {
     ...input,
