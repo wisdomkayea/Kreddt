@@ -4,87 +4,89 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
-import {
-  LayoutDashboard,
-  Users,
-  Store,
-  LogOut,
-  ShoppingBag,
-  Layers,
-  Wallet,
-  Settings,
-  LifeBuoy,
-  Menu,
-  X,
-} from "lucide-react";
+
+import CloseIcon from "../../../assets/icons/close.svg";
+import CustomersIcon from "../../../assets/icons/customer-icon.svg";
+import DashboardIcon from "../../../assets/icons/dashboard-icon.svg";
+import InstallmentIcon from "../../../assets/icons/installments-icon.svg";
+import LogoutIcon from "../../../assets/icons/logoutIcon.svg";
+import MenuIcon from "../../../assets/icons/menu-icon.svg";
+import ProductsIcon from "../../../assets/icons/product-icon.svg";
+import SettingsIcon from "../../../assets/icons/settings.svg";
+import SupportIcon from "../../../assets/icons/support-icon.svg";
+import WalletIcon from "../../../assets/icons/wallet-icon.svg";
 
 import { roleHomePath } from "@/lib/role-routes";
 import { Badge } from "@/components/ui/Badge";
 import type { Role } from "@/types";
 import { createClient } from "@/lib/client";
 import { useNotifier } from "@/components/ui/ToastNotification";
-import KreddtIcon from "../../../assets/icons/Kreddt-icon.svg";
+import KreddtIcon from "../../../assets/icons/Kreddt Logo.svg";
 import Image from "next/image";
+import type { StaticImageData } from "next/image";
 
-const NAV: Record<Role, { href: string; label: string; icon: any }[]> = {
+const NAV: Record<
+  Role,
+  { href: string; label: string; icon: StaticImageData }[]
+> = {
   VENDOR: [
     {
       href: "/dashboards/vendor/dashboard",
       label: "Dashboard",
-      icon: LayoutDashboard,
+      icon: DashboardIcon,
     },
     {
       href: "/dashboards/vendor/customers",
       label: "Customers",
-      icon: Users,
+      icon: CustomersIcon,
     },
     {
       href: "/dashboards/vendor/products",
       label: "Products",
-      icon: ShoppingBag,
+      icon: ProductsIcon,
     },
     {
       href: "/dashboards/vendor/installments",
       label: "Installments",
-      icon: Layers,
+      icon: InstallmentIcon,
     },
-    { href: "/dashboards/vendor/payment", label: "Payments", icon: Wallet },
+    { href: "/dashboards/vendor/payment", label: "Payments", icon: WalletIcon },
     {
       href: "/dashboards/vendor/settings",
       label: "Settings",
-      icon: Settings,
+      icon: SettingsIcon,
     },
     {
       href: "/dashboards/vendor/help",
       label: "Help and Support",
-      icon: LifeBuoy,
+      icon: SupportIcon,
     },
   ],
   CUSTOMER: [
     {
       href: "/dashboards/customer/dashboard",
       label: "Dashboard",
-      icon: LayoutDashboard,
+      icon: DashboardIcon,
     },
     {
       href: "/dashboards/customer/my-purchases",
       label: "My Purchases",
-      icon: ShoppingBag,
+      icon: ProductsIcon,
     },
     {
       href: "/dashboards/customer/installments",
       label: "My installments",
-      icon: Store,
+      icon: InstallmentIcon,
     },
     {
       href: "/dashboards/customer/payment",
       label: "Payment",
-      icon: Wallet,
+      icon: WalletIcon,
     },
     {
       href: "/dashboards/customer/settings",
       label: "Settings",
-      icon: Settings,
+      icon: SettingsIcon,
     },
   ],
 };
@@ -135,17 +137,12 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
   const initial = name?.trim()?.charAt(0)?.toUpperCase() || "U";
 
   const brand = (
-    <Link
-      href={roleHomePath(role)}
-      className="mb-8 flex items-center gap-2 px-4 py-2 rounded-md border border-solid border-outline-base_em bg-surface-surface_0 shadow-[0_2.132px_3.197px_0_var(--color-white-7,rgba(255,255,255,0.07))_inset,0_-1.066px_3.197px_-1.066px_var(--neutral_inverse_white-alpha_7,rgba(0,0,0,0.07))_inset]"
-    >
-      <div>
-        <Image src={KreddtIcon} alt="" width={45} height={45} />
+    <Link href={roleHomePath(role)} className="mb-8 gap-2 px-4 py-2">
+      <div className="absolute">
+        <Image src={KreddtIcon} alt="" width={100} height={100} />
       </div>
-      <div className="flex flex-col items-center ">
-        <span className="font-display text-sm font-semibold text-ink">
-          Kreddt
-        </span>
+
+      <div className="relative left-[60px] -bottom-4">
         <Badge tone={role === "VENDOR" ? "active" : "neutral"}>
           {ROLE_LABEL[role]}
         </Badge>
@@ -158,7 +155,6 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
       {items.map((item) => {
         const active =
           pathname === item.href || pathname.startsWith(item.href + "/");
-        const Icon = item.icon;
         return (
           <Link
             key={item.href}
@@ -170,7 +166,16 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
                 : "text-ink/60 hover:bg-forest-50 hover:text-ink",
             )}
           >
-            <Icon className="h-4 w-4" />
+            <Image
+              src={item.icon}
+              alt=""
+              width={16}
+              height={16}
+              className={clsx(
+                "h-4 w-4",
+                active ? "brightness-0 invert" : "brightness-0 opacity-50",
+              )}
+            />
             {item.label}
           </Link>
         );
@@ -192,7 +197,13 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
         className="shrink-0 rounded-md p-2 text-ink/40 hover:bg-clay/10 hover:text-clay"
         aria-label="Log out"
       >
-        <LogOut className="h-4 w-4" />
+        <Image
+          src={LogoutIcon}
+          alt=""
+          width={16}
+          height={16}
+          className="h-4 w-4"
+        />
       </button>
     </div>
   );
@@ -221,11 +232,13 @@ export function Sidebar({ role, name }: { role: Role; name: string }) {
             aria-expanded={mobileOpen}
             aria-controls="mobile-sidebar"
           >
-            {mobileOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
+            <Image
+              src={mobileOpen ? CloseIcon : MenuIcon}
+              alt=""
+              width={20}
+              height={20}
+              className="h-5 w-5"
+            />
           </button>
         </div>
       </header>
