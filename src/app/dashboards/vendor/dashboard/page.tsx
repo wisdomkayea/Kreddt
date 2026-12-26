@@ -12,15 +12,22 @@ import {
   needsVendorVerification,
   type VendorVerificationStatus,
 } from "@/lib/vendor-verification";
-import { formatDate, formatMoney, formatTime } from "@/lib/formatters";
+import {
+  formatDate,
+  formatMoney,
+  formatMoneyNumber,
+  formatTime,
+} from "@/lib/formatters";
 
 import CompletedIcon from "../../../../../assets/icons/completed.svg";
 import CloseIcon from "../../../../../assets/icons/close.svg";
 import EyeIcon from "../../../../../assets/icons/eye.svg";
+import EyeOffIcon from "../../../../../assets/icons/eye-off.svg";
 import MoneyIcon from "../../../../../assets/icons/money-icon.svg";
 import OutstandingIcon from "../../../../../assets/icons/outstanding-icon.svg";
 import RevenueIcon from "../../../../../assets/icons/revenue-icon.svg";
 import WalletIcon from "../../../../../assets/icons/wallet-icon.svg";
+import NairaCurrency from "../../../../../assets/icons/naira-currency.svg";
 
 import type { SessionUser } from "@/types";
 import Link from "next/link";
@@ -66,10 +73,12 @@ function SummaryStat({
   label,
   value,
   icon,
+  currency = false,
 }: {
   label: string;
   value: string;
   icon: StaticImageData;
+  currency?: boolean;
 }) {
   return (
     <Card className="rounded-2xl border-gray-200 p-5 shadow-sm">
@@ -79,9 +88,18 @@ function SummaryStat({
           <Image src={icon} alt="" width={16} height={16} className="h-4 w-4" />
         </div>
       </div>
-      <p className="ledger-figure mt-3 text-[24px] font-bold leading-7 text-gray-900">
-        {value}
-      </p>
+      <div className="ledger-figure mt-3 flex items-center gap-1 text-[24px] font-bold leading-7 text-gray-900">
+        {currency && (
+          <Image
+            src={NairaCurrency}
+            alt=""
+            width={12}
+            height={12}
+            className="h-3 w-auto brightness-0 opacity-60"
+          />
+        )}
+        <span>{value}</span>
+      </div>
     </Card>
   );
 }
@@ -89,6 +107,7 @@ function SummaryStat({
 function VendorView() {
   const [data, setData] = useState<VendorDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [walletBalanceVisible, setWalletBalanceVisible] = useState(true);
   const { presentError } = useNotifier();
 
   useEffect(() => {
@@ -127,7 +146,7 @@ function VendorView() {
         className="relative overflow-hidden rounded-[14px] bg-cover bg-center px-8 py-10 text-white"
         style={{ backgroundImage: `url(${headerImage.src})` }}
       >
-        <div className="relative flex items-center justify-between gap-4">
+        <div className="relative flex items-center gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white">
               <Image
@@ -142,45 +161,71 @@ function VendorView() {
               <p className="text-sm font-medium leading-5 text-white/80">
                 Kreddt Wallet
               </p>
-              <p className="ledger-figure text-[32px] font-bold leading-10 tracking-normal">
-                {formatMoney(dashboardData.walletBalance, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
+             <div className="flex items-center gap-4 h-10">
+               <p className="ledger-figure text-[32px] font-[600] leading-10 tracking-normal">
+                {walletBalanceVisible 
+                  ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Image
+                        src={NairaCurrency}
+                        alt=""
+                        width={18}
+                        height={18}
+                        className="h-[18px] w-auto"
+                      />
+                      <span>
+                        {formatMoneyNumber(dashboardData.walletBalance, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    </span>
+                  )
+                  : "****"}
+               </p>
+                
+               <button
+                  type="button"
+                  onClick={() => setWalletBalanceVisible((visible) => !visible)}
+                  className="rounded-full bg-white/15 p-1.5 text-white/90"
+                  aria-label={
+                    walletBalanceVisible ? "Hide wallet balance" : "Show wallet balance"
+                  }
+                  aria-pressed={walletBalanceVisible}
+                >
+                  <Image
+                    src={walletBalanceVisible ? EyeIcon : EyeOffIcon}
+                    alt=""
+                    width={16}
+                    height={16}
+                    className="h-4 w-4 brightness-0 invert"
+                  />
+               </button>
+             </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="rounded-full bg-white/15 p-1.5 text-white/90"
-            aria-label="Toggle wallet balance visibility"
-          >
-            <Image
-              src={EyeIcon}
-              alt=""
-              width={16}
-              height={16}
-              className="h-4 w-4 brightness-0 invert"
-            />
-          </button>
+          
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryStat
           label="Total Revenue"
-          value={formatMoney(dashboardData.totalRevenue)}
+          value={formatMoneyNumber(dashboardData.totalRevenue)}
           icon={RevenueIcon}
+          currency
         />
         <SummaryStat
           label="Total Billed"
-          value={formatMoney(dashboardData.analytics.totalBilled)}
+          value={formatMoneyNumber(dashboardData.analytics.totalBilled)}
           icon={MoneyIcon}
+          currency
         />
         <SummaryStat
           label="Outstanding Balances"
-          value={formatMoney(dashboardData.outstandingPayments)}
+          value={formatMoneyNumber(dashboardData.outstandingPayments)}
           icon={OutstandingIcon}
+          currency
         />
         <SummaryStat
           label="Completed Installments"
