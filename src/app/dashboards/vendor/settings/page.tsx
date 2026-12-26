@@ -10,6 +10,10 @@ import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { apiFetch } from "@/lib/api-client";
+import {
+  vendorBusinessProfileDraftSchema,
+  vendorBusinessProfileSchema,
+} from "@/lib/validation/vendorBusinessProfile";
 import type { SessionUser } from "@/types";
 import {
   ArrowLeft,
@@ -80,7 +84,7 @@ type VendorVerificationStatus =
 interface VendorBusinessProfile {
   businessName: string;
   registeredName: string;
-  entityType: BusinessEntityType;
+  entityType: BusinessEntityType | null;
   description: string;
   phoneLine: string;
   tinNumber: string | null;
@@ -386,18 +390,30 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
   const [bankDetailsEditMode, setBankDetailsEditMode] = useState(false);
   const [selectedPayoutAccountKey, setSelectedPayoutAccountKey] = useState("");
 
-  const [profileForm, setProfileForm] = useState({
+  const [savedProfile, setSavedProfile] = useState({
     fullName: session.name,
-    phone: "+234",
+    phone: "",
     email: session.email,
   });
+  const [profileForm, setProfileForm] = useState({
+    fullName: session.name,
+    phone: "",
+    email: session.email,
+  });
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [bankForm, setBankForm] = useState({
     bankName: "",
     accountNumber: "",
     accountName: session.name,
   });
+  const [bankFormEditSnapshot, setBankFormEditSnapshot] = useState(bankForm);
   const [businessForm, setBusinessForm] =
     useState<BusinessProfileForm>(EMPTY_BUSINESS_FORM);
+  const [savedBusinessForm, setSavedBusinessForm] =
+    useState<BusinessProfileForm>(EMPTY_BUSINESS_FORM);
+  const [editingBusiness, setEditingBusiness] = useState(false);
   const [verificationStatus, setVerificationStatus] =
     useState<VendorVerificationStatus>("DRAFT");
   const [verificationSubmittedAt, setVerificationSubmittedAt] = useState<
@@ -430,23 +446,28 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
   function applyBusinessProfile(profile: VendorBusinessProfile | null) {
     if (!profile) {
       setBusinessForm(EMPTY_BUSINESS_FORM);
+      setSavedBusinessForm(EMPTY_BUSINESS_FORM);
       setVerificationStatus("DRAFT");
       setVerificationSubmittedAt(null);
       setVerificationDocumentName(null);
+      setEditingBusiness(false);
       return;
     }
 
-    setBusinessForm({
-      businessName: profile.businessName || profile.registeredName,
+    const form: BusinessProfileForm = {
+      businessName: profile.businessName,
       registeredName: profile.registeredName,
-      entityType: profile.entityType,
+      entityType: profile.entityType ?? "",
       description: profile.description,
       phoneLine: profile.phoneLine,
       tinNumber: profile.tinNumber ?? "",
       social: profile.social ?? "",
       website: profile.website ?? "",
       registrationNumber: profile.registrationNumber ?? "",
-    });
+    };
+    setBusinessForm(form);
+    setSavedBusinessForm(form);
+    setEditingBusiness(false);
     setVerificationStatus(profile.verificationStatus);
     setVerificationSubmittedAt(profile.submittedAt);
     setVerificationDocumentName(profile.documentFileName);
@@ -564,6 +585,35 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
       setSection("BUSINESS");
     }
   }, []);
+
+  useEffect(() => {
+    if (section !== "ACCOUNT") return;
+    let active = true;
+    setLoadingProfile(true);
+    apiFetch<{
+      profile: { name: string; email: string; phone: string | null };
+    }>("/api/vendor/settings/profile")
+      .then(({ profile }) => {
+        if (!active) return;
+        const saved = {
+          fullName: profile.name,
+          phone: profile.phone ?? "",
+          email: profile.email,
+        };
+        setSavedProfile(saved);
+        setProfileForm(saved);
+      })
+      .catch((error) => {
+        if (active) presentError(error, "Could not load personal information");
+      })
+      .finally(() => {
+        if (active) setLoadingProfile(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [section, session.sub, presentError]);
 
   useEffect(() => {
     if (section !== "BUSINESS") return;
@@ -718,19 +768,58 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
     }
   }
 
-  function saveAccountSettings() {
-    success("Account settings updated.");
+  async function saveAccountSettings() {
+    if (savingProfile) return;
+    setSavingProfile(true);
+    try {
+      const { profile } = await apiFetch<{
+        profile: { name: string; email: string; phone: string | null };
+      }>("/api/vendor/settings/profile", {
+        method: "PATCH",
+        body: JSON.stringify({
+          fullName: profileForm.fullName,
+          phone: profileForm.phone,
+        }),
+      });
+      const saved = {
+        fullName: profile.name,
+        phone: profile.phone ?? "",
+        email: profile.email,
+      };
+      setSavedProfile(saved);
+      setProfileForm(saved);
+      setEditingProfile(false);
+      success("Personal information saved.");
+    } catch (error) {
+      presentError(error, "Could not save personal information");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  function cancelProfileEdit() {
+    setProfileForm(savedProfile);
+    setEditingProfile(false);
   }
 
   async function saveBusinessProfile() {
-    if (savingBusiness) return;
+    if (savingBusiness || !editingBusiness) return;
+    const parsedForm = vendorBusinessProfileDraftSchema.safeParse(businessForm);
+    if (!parsedForm.success) {
+      presentError(
+        new Error(parsedForm.error.issues[0]?.message ?? "Check your business details."),
+        "Business details need attention",
+      );
+      return;
+    }
+
     setSavingBusiness(true);
     try {
       const { profile } = await apiFetch<{
         profile: VendorBusinessProfile;
       }>("/api/vendor/business-profile", {
         method: "PUT",
-        body: JSON.stringify(businessForm),
+        body: JSON.stringify(parsedForm.data),
       });
       applyBusinessProfile(profile);
       success("Business profile saved.");
@@ -741,12 +830,25 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
     }
   }
 
+  function cancelBusinessEdit() {
+    setBusinessForm(savedBusinessForm);
+    setEditingBusiness(false);
+  }
+
   async function submitBusinessVerification() {
     if (submittingBusinessVerification) return;
     if (!businessForm.registrationNumber.trim()) {
       presentError(
         new Error("Enter a CAC registration number."),
         "CAC number required",
+      );
+      return;
+    }
+    const parsedForm = vendorBusinessProfileSchema.safeParse(businessForm);
+    if (!parsedForm.success) {
+      presentError(
+        new Error(parsedForm.error.issues[0]?.message ?? "Check your business details."),
+        "Business details need attention",
       );
       return;
     }
@@ -764,7 +866,7 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
         profile: VendorBusinessProfile;
       }>("/api/vendor/business-profile", {
         method: "PUT",
-        body: JSON.stringify(businessForm),
+        body: JSON.stringify(parsedForm.data),
       });
       applyBusinessProfile(profile);
 
@@ -824,16 +926,17 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
       return;
     }
 
-    success("Password updated.");
-    setSecurityForm({
-      currentPassword: "",
-      newPassword: "",
-      confirmNewPassword: "",
-    });
+    presentError(
+      new Error("Password changes are not available from vendor settings yet."),
+      "Password update unavailable",
+    );
   }
 
   function saveNotifications() {
-    success("Notification preferences saved.");
+    presentError(
+      new Error("Notification preferences cannot be saved yet."),
+      "Saving preferences unavailable",
+    );
   }
 
   function saveBankDetails() {
@@ -845,8 +948,15 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
       return;
     }
 
+    presentError(
+      new Error("Payout bank details cannot be saved yet."),
+      "Saving bank details unavailable",
+    );
+  }
+
+  function cancelBankDetailsEdit() {
+    setBankForm(bankFormEditSnapshot);
     setBankDetailsEditMode(false);
-    success("Bank details updated.");
   }
 
   function BackButton() {
@@ -882,11 +992,11 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
             <Card className="p-5">
               <div className="flex items-start gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-canvas/70 text-base font-semibold text-ink">
-                  {session.name.slice(0, 2).toUpperCase()}
+                  {savedProfile.fullName.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
                   <p className="text-base font-semibold text-ink">
-                    {session.name}
+                    {savedProfile.fullName}
                   </p>
                   <p className="text-sm text-ink/55">
                     Vendor ID: KRD-{session.sub.slice(-6).toUpperCase()}
@@ -907,57 +1017,103 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                       Information associated with your kreddt account
                     </p>
                   </div>
+                  {!editingProfile && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setProfileForm(savedProfile);
+                        setEditingProfile(true);
+                      }}
+                      disabled={loadingProfile}
+                    >
+                      Edit
+                    </Button>
+                  )}
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Full Name
-                    </label>
-                    <Input
-                      value={profileForm.fullName}
-                      onChange={(event) =>
-                        setProfileForm((current) => ({
-                          ...current,
-                          fullName: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Phone Number
-                    </label>
-                    <Input
-                      value={profileForm.phone}
-                      onChange={(event) =>
-                        setProfileForm((current) => ({
-                          ...current,
-                          phone: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Email Address
-                    </label>
-                    <Input
-                      type="email"
-                      value={profileForm.email}
-                      onChange={(event) =>
-                        setProfileForm((current) => ({
-                          ...current,
-                          email: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
+                {editingProfile ? (
+                  <>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Full Name
+                        </label>
+                        <Input
+                          value={profileForm.fullName}
+                          disabled={loadingProfile || savingProfile}
+                          onChange={(event) =>
+                            setProfileForm((current) => ({
+                              ...current,
+                              fullName: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Phone Number
+                        </label>
+                        <Input
+                          value={profileForm.phone}
+                          disabled={loadingProfile || savingProfile}
+                          onChange={(event) =>
+                            setProfileForm((current) => ({
+                              ...current,
+                              phone: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Email Address
+                        </label>
+                        <Input type="email" value={profileForm.email} readOnly />
+                        <p className="mt-1 text-xs text-ink/50">
+                          Email changes require verification and aren’t available here.
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="mt-5 flex justify-end">
-                  <Button onClick={saveAccountSettings}>Save</Button>
-                </div>
+                    <div className="mt-5 flex justify-end gap-2">
+                      <Button
+                        variant="secondary"
+                        onClick={cancelProfileEdit}
+                        disabled={savingProfile}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={saveAccountSettings}
+                        disabled={loadingProfile || savingProfile}
+                      >
+                        {savingProfile ? "Saving..." : "Save"}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <p className="text-sm text-ink/50">Full Name</p>
+                      <p className="mt-1 text-base font-medium text-ink">
+                        {savedProfile.fullName || "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-ink/50">Phone Number</p>
+                      <p className="mt-1 text-base font-medium text-ink">
+                        {savedProfile.phone || "-"}
+                      </p>
+                    </div>
+                    <div className="md:col-span-2">
+                      <p className="text-sm text-ink/50">Email Address</p>
+                      <p className="mt-1 text-base font-medium text-ink">
+                        {savedProfile.email}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </CardBody>
             </Card>
           </div>
@@ -1044,7 +1200,7 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-ink">
-                    {businessForm.businessName || "Business profile"}
+                    {savedBusinessForm.businessName || "Business profile"}
                   </p>
                   <p className="text-xs text-ink/55">
                     Keep these details consistent with your verification
@@ -1057,158 +1213,209 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
 
             <Card>
               <CardBody className="p-5">
-                <div className="mb-4 border-b border-line pb-3">
-                  <p className="text-lg font-semibold text-ink">
-                    Business Information
-                  </p>
-                  <p className="text-xs text-ink/50">
-                    Information associated with your kreddt account
-                  </p>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
                   <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Business / Trading Name
-                    </label>
-                    <Input
-                      value={businessForm.businessName}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          businessName: event.target.value,
-                        }))
-                      }
-                    />
+                    <p className="text-lg font-semibold text-ink">
+                      Business Information
+                    </p>
+                    <p className="text-xs text-ink/50">
+                      Information associated with your kreddt account
+                    </p>
                   </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Registered Entity / Legal Name
-                    </label>
-                    <Input
-                      value={businessForm.registeredName}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          registeredName: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Business Entity Type
-                    </label>
-                    <select
-                      value={businessForm.entityType}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          entityType: event.target.value as
-                            | BusinessEntityType
-                            | "",
-                        }))
-                      }
-                      className="h-10 w-full rounded-md border border-line bg-gold-50/50 px-3 text-sm text-ink focus:border-forest-400 focus:outline-none focus:ring-2 focus:ring-forest-300 disabled:opacity-60"
+                  {!editingBusiness && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setBusinessForm(savedBusinessForm);
+                        setEditingBusiness(true);
+                      }}
+                      disabled={loadingBusiness}
                     >
-                      <option value="">Select business type</option>
-                      {BUSINESS_ENTITY_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Business Phone Line
-                    </label>
-                    <Input
-                      type="tel"
-                      value={businessForm.phoneLine}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          phoneLine: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Business Description
-                    </label>
-                    <textarea
-                      value={businessForm.description}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          description: event.target.value,
-                        }))
-                      }
-                      className="h-24 w-full rounded-md border border-line bg-gold-50/50 px-3 py-2 text-sm text-ink placeholder:text-ink/35 focus:border-forest-400 focus:outline-none focus:ring-2 focus:ring-forest-300"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      TIN Number (optional)
-                    </label>
-                    <Input
-                      value={businessForm.tinNumber}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          tinNumber: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Social
-                    </label>
-                    <Input
-                      value={businessForm.social}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          social: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-ink">
-                      Website
-                    </label>
-                    <Input
-                      value={businessForm.website}
-                      disabled={loadingBusiness || savingBusiness}
-                      onChange={(event) =>
-                        setBusinessForm((current) => ({
-                          ...current,
-                          website: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
+                      Edit
+                    </Button>
+                  )}
                 </div>
 
-                <div className="mt-5 flex justify-end">
-                  <Button
-                    onClick={saveBusinessProfile}
-                    disabled={loadingBusiness || savingBusiness}
-                  >
-                    {savingBusiness ? "Saving..." : "Save Business Details"}
-                  </Button>
-                </div>
+                {editingBusiness ? (
+                  <>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Business / Trading Name
+                        </label>
+                        <Input
+                          value={businessForm.businessName}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              businessName: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Registered Entity / Legal Name
+                        </label>
+                        <Input
+                          value={businessForm.registeredName}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              registeredName: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Business Entity Type
+                        </label>
+                        <select
+                          value={businessForm.entityType}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              entityType: event.target.value as
+                                | BusinessEntityType
+                                | "",
+                            }))
+                          }
+                          className="h-10 w-full rounded-md border border-line bg-gold-50/50 px-3 text-sm text-ink focus:border-forest-400 focus:outline-none focus:ring-2 focus:ring-forest-300 disabled:opacity-60"
+                        >
+                          <option value="">Select business type</option>
+                          {BUSINESS_ENTITY_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Business Phone Line
+                        </label>
+                        <Input
+                          type="tel"
+                          value={businessForm.phoneLine}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              phoneLine: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Business Description
+                        </label>
+                        <textarea
+                          value={businessForm.description}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              description: event.target.value,
+                            }))
+                          }
+                          className="h-24 w-full rounded-md border border-line bg-gold-50/50 px-3 py-2 text-sm text-ink placeholder:text-ink/35 focus:border-forest-400 focus:outline-none focus:ring-2 focus:ring-forest-300"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          TIN Number (optional)
+                        </label>
+                        <Input
+                          value={businessForm.tinNumber}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              tinNumber: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Social
+                        </label>
+                        <Input
+                          value={businessForm.social}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              social: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-ink">
+                          Website
+                        </label>
+                        <Input
+                          value={businessForm.website}
+                          disabled={loadingBusiness || savingBusiness}
+                          onChange={(event) =>
+                            setBusinessForm((current) => ({
+                              ...current,
+                              website: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex justify-end gap-2">
+                      <Button
+                        variant="secondary"
+                        onClick={cancelBusinessEdit}
+                        disabled={savingBusiness}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={saveBusinessProfile}
+                        disabled={loadingBusiness || savingBusiness}
+                      >
+                        {savingBusiness ? "Saving..." : "Save Business Details"}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {[
+                      ["Business / Trading Name", savedBusinessForm.businessName],
+                      ["Registered Entity / Legal Name", savedBusinessForm.registeredName],
+                      [
+                        "Business Entity Type",
+                        BUSINESS_ENTITY_OPTIONS.find(
+                          (option) => option.value === savedBusinessForm.entityType,
+                        )?.label ?? "",
+                      ],
+                      ["Business Phone Line", savedBusinessForm.phoneLine],
+                      ["Business Description", savedBusinessForm.description],
+                      ["TIN Number", savedBusinessForm.tinNumber],
+                      ["Social", savedBusinessForm.social],
+                      ["Website", savedBusinessForm.website],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <p className="text-sm text-ink/50">{label}</p>
+                        <p className="mt-1 whitespace-pre-wrap text-base font-medium text-ink">
+                          {value || "-"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardBody>
             </Card>
 
@@ -1623,7 +1830,10 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                     <button
                       type="button"
                       className="text-xs font-medium text-ink/65 hover:text-ink"
-                      onClick={() => setBankDetailsEditMode(true)}
+                      onClick={() => {
+                        setBankFormEditSnapshot(bankForm);
+                        setBankDetailsEditMode(true);
+                      }}
                     >
                       Edit
                     </button>
@@ -1682,7 +1892,7 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                     <div className="mt-5 flex justify-end gap-2">
                       <Button
                         variant="secondary"
-                        onClick={() => setBankDetailsEditMode(false)}
+                        onClick={cancelBankDetailsEdit}
                       >
                         Cancel
                       </Button>
@@ -1991,7 +2201,10 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={() =>
-                    success("Plan management will be enabled in billing phase.")
+                    presentError(
+                      new Error("Plan management is not available yet."),
+                      "Billing action unavailable",
+                    )
                   }
                 >
                   Manage Plan
@@ -1999,7 +2212,10 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
                 <Button
                   variant="secondary"
                   onClick={() =>
-                    success("Invoice export will be enabled in billing phase.")
+                    presentError(
+                      new Error("Invoice export is not available yet."),
+                      "Billing action unavailable",
+                    )
                   }
                 >
                   Download Last Invoice

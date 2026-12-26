@@ -8,7 +8,9 @@ import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
-import { formatDate, formatMoney } from "@/lib/formatters";
+import { formatDate, formatMoney, formatMoneyNumber } from "@/lib/formatters";
+import NairaCurrency from "../../../../../../assets/icons/naira-currency.svg";
+import Image from "next/image";
 import {
   ArrowRight,
   CalendarDays,
@@ -58,6 +60,7 @@ interface StatsItem {
   label: string;
   value: string;
   icon: typeof Landmark;
+  currency?: boolean;
 }
 
 function planCode(id: string) {
@@ -102,7 +105,7 @@ function paymentSourceLabel(
   return method === "SYSTEM" ? "Auto" : "Manual";
 }
 
-function MetricCard({ label, value, icon: Icon }: StatsItem) {
+function MetricCard({ label, value, icon: Icon, currency = false }: StatsItem) {
   return (
     <Card className="rounded-2xl border-gray-200 p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
@@ -111,9 +114,18 @@ function MetricCard({ label, value, icon: Icon }: StatsItem) {
           <Icon className="h-3.5 w-3.5" />
         </span>
       </div>
-      <p className="ledger-figure mt-3 text-[24px] font-bold leading-7 text-gray-900">
-        {value}
-      </p>
+      <div className="ledger-figure mt-3 flex items-center gap-1 text-[24px] font-bold leading-7 text-gray-900">
+        {currency && (
+          <Image
+            src={NairaCurrency}
+            alt=""
+            width={12}
+            height={12}
+            className="h-3 w-auto brightness-0 opacity-60"
+          />
+        )}
+        <span>{value}</span>
+      </div>
     </Card>
   );
 }
@@ -371,14 +383,21 @@ function CustomerDetailContent() {
       { label: "Active Plans", value: String(activePlans), icon: Landmark },
       {
         label: "Total Purchased",
-        value: formatMoney(totalPurchased).replace("₦", "₦ "),
+        value: formatMoneyNumber(totalPurchased),
         icon: Receipt,
+        currency: true,
       },
-      { label: "Total Paid", value: formatMoney(totalPaid).replace("₦", "₦ "), icon: Wallet },
+      {
+        label: "Total Paid",
+        value: formatMoneyNumber(totalPaid),
+        icon: Wallet,
+        currency: true,
+      },
       {
         label: "Outstanding Balance",
-        value: formatMoney(outstanding).replace("₦", "₦ "),
+        value: formatMoneyNumber(outstanding),
         icon: CheckCircle2,
+        currency: true,
       },
     ] satisfies StatsItem[];
   }, [customerInstallments]);

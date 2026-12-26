@@ -38,7 +38,7 @@ type BusinessEntityType =
 type BusinessProfile = {
   businessName: string;
   registeredName: string;
-  entityType: BusinessEntityType;
+  entityType: BusinessEntityType | null;
   description: string;
   phoneLine: string;
   tinNumber: string | null;
@@ -124,7 +124,7 @@ export default function SignupPage() {
         setBusiness({
           businessName: profile.businessName,
           registeredName: profile.registeredName,
-          entityType: profile.entityType,
+          entityType: profile.entityType ?? "",
           description: profile.description,
           phoneLine: profile.phoneLine,
           tinNumber: profile.tinNumber ?? "",

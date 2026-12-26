@@ -33,6 +33,26 @@ export function formatMoney(
   }).format(toNumber(value));
 }
 
+export function formatMoneyNumber(
+  value: NumberInput,
+  options: {
+    locale?: string;
+    minimumFractionDigits?: number;
+    maximumFractionDigits?: number;
+  } = {},
+) {
+  const {
+    locale = DEFAULT_LOCALE,
+    minimumFractionDigits = 0,
+    maximumFractionDigits = 0,
+  } = options;
+
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits,
+    maximumFractionDigits,
+  }).format(toNumber(value));
+}
+
 export function formatDate(
   value: string | Date,
   options: {
