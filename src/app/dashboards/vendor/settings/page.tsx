@@ -11,7 +11,7 @@ import { useNotifier } from "@/components/ui/ToastNotification";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { apiFetch } from "@/lib/api-client";
 import {
-  vendorBusinessProfileDraftSchema,
+  vendorBusinessProfilePatchSchema,
   vendorBusinessProfileSchema,
 } from "@/lib/validation/vendorBusinessProfile";
 import type { SessionUser } from "@/types";
@@ -804,10 +804,43 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
 
   async function saveBusinessProfile() {
     if (savingBusiness || !editingBusiness) return;
-    const parsedForm = vendorBusinessProfileDraftSchema.safeParse(businessForm);
-    if (!parsedForm.success) {
+    const patch: Partial<BusinessProfileForm> = {};
+    if (businessForm.businessName !== savedBusinessForm.businessName) {
+      patch.businessName = businessForm.businessName;
+    }
+    if (businessForm.registeredName !== savedBusinessForm.registeredName) {
+      patch.registeredName = businessForm.registeredName;
+    }
+    if (businessForm.entityType !== savedBusinessForm.entityType) {
+      patch.entityType = businessForm.entityType;
+    }
+    if (businessForm.description !== savedBusinessForm.description) {
+      patch.description = businessForm.description;
+    }
+    if (businessForm.phoneLine !== savedBusinessForm.phoneLine) {
+      patch.phoneLine = businessForm.phoneLine;
+    }
+    if (businessForm.tinNumber !== savedBusinessForm.tinNumber) {
+      patch.tinNumber = businessForm.tinNumber;
+    }
+    if (businessForm.social !== savedBusinessForm.social) {
+      patch.social = businessForm.social;
+    }
+    if (businessForm.website !== savedBusinessForm.website) {
+      patch.website = businessForm.website;
+    }
+    if (businessForm.registrationNumber !== savedBusinessForm.registrationNumber) {
+      patch.registrationNumber = businessForm.registrationNumber;
+    }
+    if (Object.keys(patch).length === 0) {
+      setEditingBusiness(false);
+      return;
+    }
+
+    const parsedPatch = vendorBusinessProfilePatchSchema.safeParse(patch);
+    if (!parsedPatch.success) {
       presentError(
-        new Error(parsedForm.error.issues[0]?.message ?? "Check your business details."),
+        new Error(parsedPatch.error.issues[0]?.message ?? "Check your business details."),
         "Business details need attention",
       );
       return;
@@ -818,8 +851,8 @@ function VendorSettingsContent({ session }: { session: SessionUser }) {
       const { profile } = await apiFetch<{
         profile: VendorBusinessProfile;
       }>("/api/vendor/business-profile", {
-        method: "PUT",
-        body: JSON.stringify(parsedForm.data),
+        method: "PATCH",
+        body: JSON.stringify(parsedPatch.data),
       });
       applyBusinessProfile(profile);
       success("Business profile saved.");
