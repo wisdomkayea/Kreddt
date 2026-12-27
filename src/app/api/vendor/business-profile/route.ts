@@ -1,6 +1,9 @@
 import { withErrorHandling, ok } from "@/lib/api-response";
 import { requireRole } from "@/lib/session";
-import { vendorBusinessProfileDraftSchema } from "@/lib/validation/vendorBusinessProfile";
+import {
+  vendorBusinessProfilePatchSchema,
+  vendorBusinessProfileSchema,
+} from "@/lib/validation/vendorBusinessProfile";
 import {
   getVendorBusinessProfile,
   saveVendorBusinessProfile,
@@ -15,7 +18,14 @@ export const GET = withErrorHandling(async () => {
 
 export const PUT = withErrorHandling(async (request: Request) => {
   const session = await requireRole("VENDOR");
-  const input = vendorBusinessProfileDraftSchema.parse(await request.json());
+  const input = vendorBusinessProfileSchema.parse(await request.json());
+  const profile = await saveVendorBusinessProfile(session.sub, input);
+  return ok({ profile });
+});
+
+export const PATCH = withErrorHandling(async (request: Request) => {
+  const session = await requireRole("VENDOR");
+  const input = vendorBusinessProfilePatchSchema.parse(await request.json());
   const profile = await saveVendorBusinessProfile(session.sub, input);
   return ok({ profile });
 });

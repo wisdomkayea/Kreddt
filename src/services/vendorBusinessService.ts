@@ -1,6 +1,6 @@
 import { ApiError } from "@/lib/api-response";
 import { prisma } from "@/lib/prisma";
-import type { VendorBusinessProfileDraft } from "@/lib/validation/vendorBusinessProfile";
+import type { VendorBusinessProfilePatch } from "@/lib/validation/vendorBusinessProfile";
 
 export async function getVendorBusinessProfile(vendorId: string) {
   const profile = await prisma.vendorBusinessProfile.findUnique({
@@ -33,14 +33,8 @@ export async function getVendorBusinessProfile(vendorId: string) {
 
 export async function saveVendorBusinessProfile(
   vendorId: string,
-  input: VendorBusinessProfileDraft,
+  input: VendorBusinessProfilePatch,
 ) {
-  const data = {
-    ...input,
-    tinNumber: input.tinNumber || null,
-    social: input.social || null,
-    website: input.website || null,
-  };
   const existing = await prisma.vendorBusinessProfile.findUnique({
     where: { vendorId },
     select: {
@@ -55,22 +49,29 @@ export async function saveVendorBusinessProfile(
   });
   const verificationDetailsChanged =
     existing &&
-    (existing.businessName !== data.businessName ||
-      existing.registeredName !== data.registeredName ||
-      existing.entityType !== data.entityType ||
-      existing.description !== data.description ||
-      existing.phoneLine !== data.phoneLine ||
-      existing.tinNumber !== data.tinNumber ||
-      existing.registrationNumber !== data.registrationNumber);
+    ((input.businessName !== undefined &&
+      existing.businessName !== input.businessName) ||
+      (input.registeredName !== undefined &&
+        existing.registeredName !== input.registeredName) ||
+      (input.entityType !== undefined &&
+        existing.entityType !== input.entityType) ||
+      (input.description !== undefined &&
+        existing.description !== input.description) ||
+      (input.phoneLine !== undefined &&
+        existing.phoneLine !== input.phoneLine) ||
+      (input.tinNumber !== undefined &&
+        existing.tinNumber !== input.tinNumber) ||
+      (input.registrationNumber !== undefined &&
+        existing.registrationNumber !== input.registrationNumber));
 
   const profile = await prisma.vendorBusinessProfile.upsert({
     where: { vendorId },
     create: {
       vendorId,
-      ...data,
+      ...input,
     },
     update: {
-      ...data,
+      ...input,
       ...(verificationDetailsChanged
         ? {
             documentFileName: null,
