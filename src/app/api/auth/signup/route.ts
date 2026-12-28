@@ -48,12 +48,7 @@ export const POST = withAuthErrorHandling(async (req: Request) => {
 
   const siteUrl = getAuthRedirectSiteUrl(req.url);
   const emailRedirectTo = new URL("/auth/callback", siteUrl);
-  emailRedirectTo.searchParams.set(
-    "next",
-    input.role === "VENDOR"
-      ? "/signup?step=business"
-      : "/dashboards/customer/dashboard",
-  );
+  emailRedirectTo.searchParams.set("next", "/email-verified");
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,

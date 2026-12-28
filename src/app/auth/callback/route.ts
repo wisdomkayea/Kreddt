@@ -4,15 +4,33 @@ import { getSession } from "@/lib/session";
 import { roleHomePath } from "@/lib/role-routes";
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
-  if (!code) {
-    return noStoreRedirect(new URL("/login?error=confirmation", request.url));
+  const { searchParams } = request.nextUrl;
+  const code = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const otpType = searchParams.get("type");
+  const isPasswordRecovery =
+    searchParams.get("next") === "/reset-password" || otpType === "recovery";
+
+  if (!code && !(tokenHash && isSupportedOtpType(otpType))) {
+    return authErrorRedirect(request, isPasswordRecovery);
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) {
-    return noStoreRedirect(new URL("/login?error=confirmation", request.url));
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) return authErrorRedirect(request, isPasswordRecovery);
+  } else if (tokenHash && isSupportedOtpType(otpType)) {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: otpType,
+    });
+    if (error) return authErrorRedirect(request, isPasswordRecovery);
+  } else {
+    return authErrorRedirect(request, isPasswordRecovery);
+  }
+
+  if (isPasswordRecovery) {
+    return noStoreRedirect(new URL("/reset-password", request.url));
   }
 
   const session = await getSession();
@@ -27,13 +45,24 @@ export async function GET(request: NextRequest) {
   }
 
   const next =
-    request.nextUrl.searchParams.get("next") === "/reset-password"
-      ? "/reset-password"
+    searchParams.get("next") === "/email-verified"
+      ? "/email-verified"
       : session.role === "VENDOR"
         ? "/signup?step=business"
         : roleHomePath(session.role);
 
   return noStoreRedirect(new URL(next, request.url));
+}
+
+function isSupportedOtpType(type: string | null): type is "email" | "recovery" {
+  return type === "email" || type === "recovery";
+}
+
+function authErrorRedirect(request: NextRequest, isPasswordRecovery: boolean) {
+  const path = isPasswordRecovery
+    ? "/reset-password?error=link"
+    : "/login?error=confirmation";
+  return noStoreRedirect(new URL(path, request.url));
 }
 
 function noStoreRedirect(url: URL) {

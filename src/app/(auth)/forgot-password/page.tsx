@@ -57,12 +57,12 @@ export default function ForgotPasswordPage() {
             <span className="font-medium text-auth-ink">{email}</span>, reset
             instructions are on the way.
           </p>
-          <a
+          {/* <a
             href={`mailto:${encodeURIComponent(email)}`}
             className={`${authPrimaryButtonClassName} mt-8`}
           >
             Open email app
-          </a>
+          </a> */}
           <p className="mt-5 text-xs text-auth-muted">
             Didn&apos;t receive the email?{" "}
             <button
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
               onClick={() => setSent(false)}
               className="font-medium text-primary-strong hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
-              Try again
+              <a href="">Try again</a>
             </button>
           </p>
           <Link
