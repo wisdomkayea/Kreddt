@@ -141,7 +141,7 @@ function VendorView() {
   const recentPayments = dashboardData.analytics.recentPayments ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div
         className="relative overflow-hidden rounded-[14px] bg-cover bg-center px-8 py-10 text-white"
         style={{ backgroundImage: `url(${headerImage.src})` }}
@@ -208,7 +208,7 @@ function VendorView() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryStat
           label="Total Revenue"
           value={formatMoneyNumber(dashboardData.totalRevenue)}
@@ -258,26 +258,27 @@ function VendorView() {
       </Card>
 
       <Card className="rounded-2xl border-gray-200 p-5 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[28px] font-semibold leading-9 text-gray-900">
+        <div className="flex items-start justify-between gap-3  border-b border-gray-200 pb-2">
+          <div className="">
+            <p className="text-[18px] font-bold leading-9 text-gray-900">
               Recent Transactions
             </p>
             <p className="text-xs font-normal leading-4 text-gray-500">
               Latest Payments
             </p>
           </div>
-          <Link
-            href="/dashboards/vendor/payment"
-            type="button"
-            className="shrink-0 rounded-[10px] border border-gray-200 px-4 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-50"
-          >
-            View More
-          </Link>
+          {recentPayments.length > 0 && (
+            <Link
+              href="/dashboards/vendor/payment"
+              className="shrink-0 rounded-[10px] border border-gray-200 px-4 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-50"
+            >
+              View More
+            </Link>
+          )}
         </div>
         <div className="mt-4 divide-y divide-gray-200">
           {recentPayments.length === 0 && (
-            <p className="py-4 text-sm text-gray-500">
+            <p className="py-4 text-center text-sm text-gray-500">
               No payments recorded yet.
             </p>
           )}
@@ -413,7 +414,7 @@ export default function VendorHubDashboardPage() {
     <DashboardShell>
       {(session: SessionUser) => (
         <div className="space-y-4">
-          <div className="space-y-0">
+          <div className="">
             <h1 className="text-[26px] font-bold leading-[48px] text-gray-900">
               Welcome, {session.name}
             </h1>
