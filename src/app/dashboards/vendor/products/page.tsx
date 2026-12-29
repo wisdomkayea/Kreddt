@@ -10,6 +10,9 @@ import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
 import { formatMoney } from "@/lib/formatters";
 import { CirclePlus, Search } from "lucide-react";
+import EmptyProductIcon from "../../../../../assets/icons/empty-product-icon.svg";
+import Image from "next/image";
+
 
 interface Product {
   id: string;
@@ -66,11 +69,18 @@ function EmptyProducts({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="mt-10 flex min-h-[58vh] items-center justify-center">
       <div className="text-center">
-        <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-green-100 text-primary-600">
-          <CirclePlus className="h-10 w-10" />
+        <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full">
+         <Image
+                src={EmptyProductIcon as unknown as string}
+                alt=""
+                width={60}
+                height={60}
+                className="h-60 w-60"
+              />
+
         </div>
-        <h2 className="text-[28px] font-bold leading-[48px] text-gray-900">No Products Added</h2>
-        <p className="mt-1 text-sm text-gray-500">
+        <h2 className="text-[24px] font-medium leading-[48px] text-gray-900">No Products Added</h2>
+        <p className="-mt-2 text-sm text-gray-500">
           Click on the button to add a new product
         </p>
         <button

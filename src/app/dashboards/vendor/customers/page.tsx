@@ -22,6 +22,9 @@ import {
   X,
 } from "lucide-react";
 
+import EmptyCustomerIcon from "../../../../../assets/icons/empty-customer-icon.svg";
+import Image from "next/image";
+
 interface InstallmentRow {
   id: string;
   totalAmount: string;
@@ -129,13 +132,20 @@ function EmptyCustomersState({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
       <div className="flex max-w-sm flex-col items-center text-center">
-        <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-green-100 text-primary-600">
-          <User className="h-10 w-10" />
+        <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full">
+          
+           <Image
+            src={EmptyCustomerIcon as unknown as string}
+            alt=""
+            width={60}
+            height={60}
+            className="h-60 w-60"
+                        />
         </div>
-        <h2 className="text-[28px] font-bold leading-[48px] text-gray-900">
+        <h2 className="text-[24px] font-medium leading-[48px] text-gray-900">
           No Customers added yet
         </h2>
-        <p className="mt-1 text-sm font-normal leading-5 text-gray-500">
+        <p className="-mt-2 text-sm font-normal leading-5 text-gray-500">
           Click on the button to add a customer
         </p>
         <button
