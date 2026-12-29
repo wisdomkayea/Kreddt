@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card } from "@/components/ui/Card";
+import { ModalPortal } from "@/components/ui/ModalPortal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useNotifier } from "@/components/ui/ToastNotification";
 import { apiFetch } from "@/lib/api-client";
@@ -580,7 +581,7 @@ function CustomersContent() {
       )}
 
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
+        <ModalPortal className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 p-4">
           <div className="w-full max-w-[720px] rounded-[14px] border border-gray-200 bg-white p-6 shadow-card">
             <div className="mb-4">
               <h2 className="text-[32px] font-semibold leading-10 text-gray-900">
@@ -690,7 +691,7 @@ function CustomersContent() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
