@@ -7,11 +7,12 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronDown,
   CircleAlert,
   FileText,
+  LoaderCircle,
   Package,
   WalletCards,
+  X,
 } from "lucide-react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { apiFetch } from "@/lib/api-client";
@@ -104,6 +105,8 @@ function InstallmentDetail({ id }: { id: string }) {
   const [loadError, setLoadError] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [agreementOpen, setAgreementOpen] = useState(false);
+  const [acceptingAgreement, setAcceptingAgreement] = useState(false);
+  const [agreementError, setAgreementError] = useState("");
   const [schedulePage, setSchedulePage] = useState(0);
 
   const loadInstallment = useCallback(async (showLoading = true) => {
@@ -124,6 +127,23 @@ function InstallmentDetail({ id }: { id: string }) {
   useEffect(() => {
     void loadInstallment();
   }, [loadInstallment]);
+
+  useEffect(() => {
+    if (!agreementOpen) return;
+
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !acceptingAgreement) {
+        setAgreementOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [agreementOpen, acceptingAgreement]);
 
   const schedule = useMemo(
     () => (installment ? buildSchedule(installment) : []),
@@ -157,6 +177,30 @@ function InstallmentDetail({ id }: { id: string }) {
   const handlePaid = useCallback(async () => {
     await loadInstallment(false);
   }, [loadInstallment]);
+
+  async function acceptAgreement() {
+    if (!installment) return;
+
+    setAgreementError("");
+    setAcceptingAgreement(true);
+    try {
+      const result = await apiFetch<{ acceptedAt: string }>(
+        `/api/installments/${installment.id}/policy/agree`,
+        { method: "POST" },
+      );
+      setInstallment((current) =>
+        current ? { ...current, policyAcceptedAt: result.acceptedAt } : current,
+      );
+      setAgreementOpen(false);
+      if (balance > 0 && payableAmount > 0) setPaymentOpen(true);
+    } catch (error) {
+      setAgreementError(
+        error instanceof Error ? error.message : "Could not accept this agreement.",
+      );
+    } finally {
+      setAcceptingAgreement(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -384,34 +428,99 @@ function InstallmentDetail({ id }: { id: string }) {
             {hasAgreement ? <FileText size={17} /> : <CheckCircle2 size={17} />}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-gray-900">
-              {hasAgreement ? installment.policyTemplateName || "Installment Agreement" : "Installment Agreement"}
-            </p>
+            {hasAgreement ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAgreementError("");
+                  setAgreementOpen(true);
+                }}
+                aria-haspopup="dialog"
+                className="text-left text-xs font-semibold text-gray-900 underline decoration-gray-300 underline-offset-2 hover:text-green-700"
+              >
+                {installment.policyTemplateName || "Installment Agreement"}
+              </button>
+            ) : (
+              <p className="text-xs font-semibold text-gray-900">Installment Agreement</p>
+            )}
             <p className="mt-1 text-[10px] text-gray-500">
               {hasAgreement
                 ? `Ref: ${planReference} · ${policyAccepted ? `Accepted ${dateLabel(installment.policyAcceptedAt)}` : "Acceptance required"}`
                 : "No agreement has been attached to this plan."}
             </p>
           </div>
-          {hasAgreement && (
-            <button
-              type="button"
-              onClick={() => setAgreementOpen((open) => !open)}
-              aria-expanded={agreementOpen}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-[#fff4eb] px-3 py-2 text-xs font-medium text-gray-800 hover:bg-[#ffe8d7]"
-            >
-              <FileText size={13} />
-              {agreementOpen ? "Hide Agreement" : "View Agreement"}
-              <ChevronDown size={13} className={agreementOpen ? "rotate-180" : ""} />
-            </button>
-          )}
         </div>
-        {agreementOpen && installment.policyTemplateContent && (
-          <div className="mt-4 whitespace-pre-wrap rounded-lg border border-gray-100 bg-gray-50 p-4 text-xs leading-5 text-gray-700">
-            {installment.policyTemplateContent}
-          </div>
-        )}
       </section>
+
+      {agreementOpen && hasAgreement && (
+        <div
+          className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-gray-950/40 p-3 pt-12 sm:items-center sm:p-5"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !acceptingAgreement) {
+              setAgreementOpen(false);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="installment-agreement-title"
+            className="w-full max-w-2xl rounded-xl bg-white p-5 shadow-2xl sm:p-6"
+          >
+            <div className="mb-4 flex items-start justify-between gap-4 border-b border-gray-100 pb-3">
+              <div>
+                <h2 id="installment-agreement-title" className="text-base font-semibold text-gray-900">
+                  {installment.policyTemplateName || "Installment Agreement"}
+                </h2>
+                <p className="mt-1 text-xs text-gray-500">
+                  Review the agreement terms before continuing.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAgreementOpen(false)}
+                disabled={acceptingAgreement}
+                aria-label="Close agreement dialog"
+                className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="max-h-[55vh] overflow-y-auto whitespace-pre-wrap rounded-lg border border-gray-100 bg-gray-50 p-4 text-xs leading-5 text-gray-700">
+              {installment.policyTemplateContent}
+            </div>
+
+            {agreementError && (
+              <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+                {agreementError}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-col-reverse justify-end gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setAgreementOpen(false)}
+                disabled={acceptingAgreement}
+                className="rounded-md border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Close
+              </button>
+              {!policyAccepted && (
+                <button
+                  type="button"
+                  onClick={() => void acceptAgreement()}
+                  disabled={acceptingAgreement}
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-green-600 px-4 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {acceptingAgreement && <LoaderCircle size={14} className="animate-spin" />}
+                  Accept and Continue
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {paymentOpen && (
         <PaymentFlowModal

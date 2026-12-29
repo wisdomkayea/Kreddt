@@ -17,10 +17,10 @@ export default function EmailVerifiedPage() {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-auth-muted">
           Your account is verified and ready to use. Continue to the Kreddt
-          homepage to get started.
+          login page to get started.
         </p>
-        <Link href="/" className={`${authPrimaryButtonClassName} mt-8`}>
-          Continue to homepage
+        <Link href="/login" className={`${authPrimaryButtonClassName} mt-8`}>
+          Continue to login
         </Link>
       </div>
     </AuthFrame>
